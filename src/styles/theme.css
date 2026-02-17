@@ -1,0 +1,59 @@
+:root {
+  --color-primary: oklch(0.65 0.18 50);
+  --color-primary-hover: oklch(0.6 0.18 50);
+  --color-accent: oklch(0.75 0.16 70);
+  --color-danger: oklch(0.65 0.2 25);
+  --color-warning: oklch(0.75 0.15 70);
+  --color-success: oklch(0.7 0.15 145);
+  --color-info: oklch(0.7 0.12 230);
+
+  --color-surface-1: oklch(0.15 0 0);
+  --color-surface-2: oklch(0.2 0 0);
+  --color-surface-3: oklch(0.25 0 0);
+  --color-surface-4: oklch(0.3 0 0);
+
+  --color-text-1: oklch(0.95 0.01 40);
+  --color-text-2: oklch(0.85 0.01 40);
+  --color-text-3: oklch(0.7 0.01 40);
+  --color-text-4: oklch(0.5 0.01 40);
+  --color-text-inverse: oklch(0.1 0.01 40);
+
+  --color-white-bone: oklch(0.98 0.005 90);
+  --color-neutral-light: oklch(0.8 0 0);
+
+  --color-border: oklch(0.3 0 0);
+  --color-border-hover: oklch(0.4 0 0);
+
+  --font-sans: "Nunito", system-ui, -apple-system, sans-serif;
+  --font-display: "Electrolize", sans-serif;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 9999px;
+
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-12: 3rem;
+  --spacing-16: 4rem;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+}
+
+@property --gradient-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
