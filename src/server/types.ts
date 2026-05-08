@@ -6,12 +6,25 @@ export interface GameStatusInfo {
   className: string;
 }
 
+export interface ReleaseInfo {
+  date?: number;
+  status?: number;
+  platformIds?: number[];
+}
+
+const PlatformSchema = t.Object({
+  id: t.Number(),
+  name: t.String(),
+  abbreviation: t.Optional(t.String()),
+});
+
 export const GameSchema = t.Object({
   id: t.Number(),
   name: t.String(),
   coverUrl: t.Union([t.String(), t.Null()]),
   screenshotUrl: t.Union([t.String(), t.Null()]),
   releaseDate: t.Number(),
+  platforms: t.Array(PlatformSchema),
   summary: t.Optional(t.String()),
   genre: t.Array(t.Object({ id: t.Number(), name: t.String() })),
   gameModes: t.Array(t.Object({ id: t.Number(), name: t.String() })),
@@ -36,6 +49,7 @@ export interface IGDBGame {
   name: string;
   cover?: { url: string };
   screenshots?: { url: string }[];
+  platforms?: { id: number; name: string; abbreviation?: string }[];
   release_dates?: {
     date: number;
     platform: number;
@@ -56,6 +70,7 @@ export interface IGDBGame {
   game_status?: number;
   player_perspectives?: { id: number; name: string }[];
   popScore?: number;
+  calendarRelease?: ReleaseInfo;
 }
 
 export interface TwitchToken {

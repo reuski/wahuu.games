@@ -4,6 +4,7 @@ import { staticPlugin } from "@elysiajs/static";
 import { Elysia } from "elysia";
 import {
   BACKGROUND_UPDATE_INTERVAL,
+  CALENDAR_PLATFORM_IDS,
   EXCLUDED_CALENDAR_GAME_STATUS_IDS,
   EXCLUDED_GENRE_IDS,
   GAME_TYPE_MAIN_GAME,
@@ -14,12 +15,12 @@ import {
   IGDB_INITIAL_BACKOFF_MS,
   IGDB_MAX_RETRIES,
   IGDB_PAGE_LIMIT,
+  IGDB_RELEASE_DATE_FIELDS,
   IGDB_REQUEST_INTERVAL_MS,
   MAX_POP_SCORE,
   MIN_HYPED_SCORE,
   OTHER_UPCOMING_GAMES_DAYS_AHEAD,
   PERCENTILE_90,
-  PLATFORM_PC,
   POPULARITY_TYPE_MAP,
   RECENT_GAMES_DAYS_AGO,
   RELEASE_STATUS_FULL,
@@ -131,25 +132,38 @@ async function getTwitchToken(): Promise<string> {
   }
 }
 
-function buildGamesQuery(offset = 0): string {
-  const queryStartDate = getStartOfDay(-RECENT_GAMES_DAYS_AGO);
-  const queryEndDateCandidate = getEndOfDay(UPCOMING_GAMES_DAYS_AHEAD);
-  const finalQueryEndDate = Math.max(queryEndDateCandidate, getEndOfMonth());
-
+function buildReleaseDatesQuery(platformId: number, startDate: number, endDate: number, offset = 0): string {
   return `
-    fields ${IGDB_GAME_FIELDS.join(", ")};
+    fields ${IGDB_RELEASE_DATE_FIELDS.join(", ")};
     where
-      game_type = ${GAME_TYPE_MAIN_GAME} &
-      release_dates.platform = ${PLATFORM_PC} &
-      release_dates.status = ${RELEASE_STATUS_FULL} &
-      version_parent = null &
-      parent_game = null &
-      release_dates.date >= ${queryStartDate} &
-      release_dates.date <= ${finalQueryEndDate};
-    sort release_dates.date asc;
+      status = ${RELEASE_STATUS_FULL} &
+      platform = ${platformId} &
+      date >= ${startDate} &
+      date <= ${endDate};
+    sort date asc;
     limit ${IGDB_PAGE_LIMIT};
     offset ${offset};
   `;
+}
+
+function buildGamesByIdsQuery(ids: number[]): string {
+  return `
+    fields ${IGDB_GAME_FIELDS.join(", ")};
+    where
+      id = (${ids.join(",")}) &
+      game_type = ${GAME_TYPE_MAIN_GAME} &
+      version_parent = null &
+      parent_game = null;
+    limit ${ids.length};
+  `;
+}
+
+interface IGDBReleaseDate {
+  game: number;
+  date: number;
+  platform: number;
+  release_region: number;
+  status: number;
 }
 
 interface PopularityPrimitive {
@@ -172,6 +186,88 @@ async function fetchPopularityPrimitives(games: IGDBGame[], token: string): Prom
     primitives.push(...chunk);
   }
   return primitives;
+}
+
+async function fetchCalendarReleaseDates(
+  token: string,
+  startDate: number,
+  endDate: number,
+): Promise<IGDBReleaseDate[]> {
+  const releaseDates: IGDBReleaseDate[] = [];
+  const failedPlatformIds: number[] = [];
+
+  for (const platformId of CALENDAR_PLATFORM_IDS) {
+    try {
+      let offset = 0;
+
+      while (true) {
+        const page = await fetcher<IGDBReleaseDate[]>(
+          "release_dates",
+          buildReleaseDatesQuery(platformId, startDate, endDate, offset),
+          token,
+        );
+        releaseDates.push(...page);
+        if (page.length < IGDB_PAGE_LIMIT) break;
+        offset += IGDB_PAGE_LIMIT;
+      }
+    } catch (error) {
+      failedPlatformIds.push(platformId);
+      logger.error(
+        `Failed to fetch release dates for platform ${platformId}. Continuing with remaining platforms.`,
+        error,
+      );
+    }
+  }
+
+  if (releaseDates.length === 0 && failedPlatformIds.length > 0) {
+    throw new Error(`Failed to fetch release dates for all calendar platforms: ${failedPlatformIds.join(", ")}`);
+  }
+
+  return releaseDates;
+}
+
+async function fetchGamesByIds(gameIds: number[], token: string): Promise<IGDBGame[]> {
+  const games: IGDBGame[] = [];
+  const chunkSize = 100;
+
+  for (let i = 0; i < gameIds.length; i += chunkSize) {
+    const chunkIds = gameIds.slice(i, i + chunkSize);
+    const chunk = await fetcher<IGDBGame[]>("games", buildGamesByIdsQuery(chunkIds), token);
+    games.push(...chunk);
+  }
+
+  return games;
+}
+
+function groupReleaseDatesByGame(releaseDates: IGDBReleaseDate[]): Map<number, NonNullable<IGDBGame["release_dates"]>> {
+  const map = new Map<number, NonNullable<IGDBGame["release_dates"]>>();
+
+  for (const releaseDate of releaseDates) {
+    const gameReleaseDates = map.get(releaseDate.game) || [];
+    gameReleaseDates.push({
+      date: releaseDate.date,
+      platform: releaseDate.platform,
+      release_region: releaseDate.release_region,
+      status: releaseDate.status,
+    });
+    map.set(releaseDate.game, gameReleaseDates);
+  }
+
+  return map;
+}
+
+function attachCalendarReleaseDates(
+  games: IGDBGame[],
+  releaseDatesByGame: Map<number, NonNullable<IGDBGame["release_dates"]>>,
+  startDate: number,
+  endDate: number,
+): IGDBGame[] {
+  return games.filter((game) => {
+    const releaseDates = releaseDatesByGame.get(game.id) || [];
+    game.release_dates = releaseDates;
+    game.calendarRelease = findReleaseInfo(releaseDates, { startDate, endDate });
+    return game.calendarRelease.date != null;
+  });
 }
 
 function groupPrimitivesByGame(primitives: PopularityPrimitive[]): Map<number, Record<string, number>> {
@@ -282,7 +378,7 @@ function calculateGameScore(
     rawScore += normalized * weight;
   }
 
-  const { status: releaseStatus } = findReleaseInfo(game.release_dates);
+  const { status: releaseStatus } = game.calendarRelease ?? findReleaseInfo(game.release_dates);
   const gameStatus = resolveGameStatus(game.game_status, releaseStatus);
   const multiplier = (gameStatus != null && STATUS_SCORE_MULTIPLIERS[gameStatus]) || 1;
 
@@ -311,23 +407,36 @@ async function attachPopularity(games: IGDBGame[], token: string): Promise<void>
 }
 
 async function fetchGames(): Promise<IGDBGame[]> {
-  const allGames: IGDBGame[] = [];
-  let offset = 0;
+  const queryStartDate = getStartOfDay(-RECENT_GAMES_DAYS_AGO);
+  const queryEndDate = Math.max(getEndOfDay(UPCOMING_GAMES_DAYS_AHEAD), getEndOfMonth());
 
   try {
     const token = await getTwitchToken();
-    while (true) {
-      const games = await fetcher<IGDBGame[]>("games", buildGamesQuery(offset), token);
-      allGames.push(...games);
-      if (games.length < IGDB_PAGE_LIMIT) break;
-      offset += IGDB_PAGE_LIMIT;
-    }
+    const releaseDates = await fetchCalendarReleaseDates(token, queryStartDate, queryEndDate);
+    const releaseDatesByGame = groupReleaseDatesByGame(releaseDates);
+    const gameIds = [...releaseDatesByGame.keys()];
 
-    logger.info(`Successfully fetched a total of ${allGames.length} games from IGDB.`);
+    logger.info(`Fetched ${releaseDates.length} release dates for ${gameIds.length} games from IGDB.`);
+
+    if (gameIds.length === 0) return [];
+
+    const allGames = attachCalendarReleaseDates(
+      await fetchGamesByIds(gameIds, token),
+      releaseDatesByGame,
+      queryStartDate,
+      queryEndDate,
+    ).filter((game) => hasCalendarMedia(game) && hasUsefulCalendarGenre(game) && hasAllowedGameStatus(game));
+
+    logger.info(`Successfully fetched ${allGames.length} candidate games from IGDB.`);
 
     if (allGames.length === 0) return [];
 
-    await attachPopularity(allGames, token);
+    try {
+      await attachPopularity(allGames, token);
+    } catch (error) {
+      logger.error("Failed to attach popularity data. Continuing with unscored release calendar.", error);
+    }
+
     return allGames;
   } catch (error) {
     logger.error("Failed to fetch games from IGDB:", error);
@@ -347,72 +456,68 @@ function hasUsefulCalendarGenre(game: IGDBGame): boolean {
   return game.genres.some((genre) => !EXCLUDED_GENRE_IDS.includes(genre.id));
 }
 
-function isFullReleaseCandidate(game: IGDBGame): boolean {
-  const { status } = findReleaseInfo(game.release_dates);
-  if (status !== RELEASE_STATUS_FULL) return false;
+interface CalendarCandidate {
+  game: IGDBGame;
+  releaseDate: number;
+}
 
+function hasAllowedGameStatus(game: IGDBGame): boolean {
   return game.game_status == null || !EXCLUDED_CALENDAR_GAME_STATUS_IDS.includes(game.game_status);
 }
 
-function categorizeGames(games: IGDBGame[]): Game[] {
-  const validGames = games.filter(
-    (game) => hasCalendarMedia(game) && hasUsefulCalendarGenre(game) && isFullReleaseCandidate(game),
-  );
+function createCalendarCandidate(game: IGDBGame, startDate: number, endDate: number): CalendarCandidate | null {
+  if (!hasCalendarMedia(game) || !hasUsefulCalendarGenre(game) || !hasAllowedGameStatus(game)) return null;
 
+  const releaseInfo = findReleaseInfo(game.release_dates, { startDate, endDate });
+  if (releaseInfo.status !== RELEASE_STATUS_FULL || releaseInfo.date == null) return null;
+
+  game.calendarRelease = releaseInfo;
+  return { game, releaseDate: releaseInfo.date };
+}
+
+function categorizeGames(games: IGDBGame[]): Game[] {
   const hypedEndDate = Math.max(getEndOfDay(UPCOMING_GAMES_DAYS_AHEAD), getEndOfMonth());
   const recentGamesStartDate = getStartOfDay(-RECENT_GAMES_DAYS_AGO);
   const otherUpcomingCutoff = getEndOfDay(OTHER_UPCOMING_GAMES_DAYS_AHEAD);
+  const today = getStartOfDay();
 
-  const upcoming = validGames.filter((game) => {
-    if (!isUpcoming(game)) return false;
-    const { date } = findReleaseInfo(game.release_dates);
-    return date && date <= hypedEndDate;
-  });
+  const candidates = games
+    .map((game) => createCalendarCandidate(game, recentGamesStartDate, hypedEndDate))
+    .filter((candidate): candidate is CalendarCandidate => candidate != null);
 
-  const released = validGames.filter((game) => {
-    if (isUpcoming(game)) return false;
-    const { date } = findReleaseInfo(game.release_dates);
-    return date && date >= recentGamesStartDate;
-  });
+  const upcoming = candidates.filter(
+    (candidate) => candidate.releaseDate >= today && candidate.releaseDate <= hypedEndDate,
+  );
+
+  const released = candidates.filter(
+    (candidate) => candidate.releaseDate < today && candidate.releaseDate >= recentGamesStartDate,
+  );
 
   const hypedUpcoming = [...upcoming]
-    .filter((g) => (g.popScore || 0) >= MIN_HYPED_SCORE)
-    .sort((a, b) => (b.popScore || 0) - (a.popScore || 0))
+    .filter(({ game }) => (game.popScore || 0) >= MIN_HYPED_SCORE)
+    .sort((a, b) => (b.game.popScore || 0) - (a.game.popScore || 0))
     .slice(0, HYPED_UPCOMING_COUNT)
-    .sort((a, b) => {
-      const { date: aDate } = findReleaseInfo(a.release_dates);
-      const { date: bDate } = findReleaseInfo(b.release_dates);
-      return (aDate || 0) - (bDate || 0);
-    });
+    .sort((a, b) => a.releaseDate - b.releaseDate);
 
   const hypedReleased = [...released]
-    .filter((g) => (g.popScore || 0) >= MIN_HYPED_SCORE)
-    .sort((a, b) => (b.popScore || 0) - (a.popScore || 0))
+    .filter(({ game }) => (game.popScore || 0) >= MIN_HYPED_SCORE)
+    .sort((a, b) => (b.game.popScore || 0) - (a.game.popScore || 0))
     .slice(0, HYPED_RELEASED_COUNT)
-    .sort((a, b) => {
-      const { date: aDate } = findReleaseInfo(a.release_dates);
-      const { date: bDate } = findReleaseInfo(b.release_dates);
-      return (bDate || 0) - (aDate || 0);
-    });
+    .sort((a, b) => b.releaseDate - a.releaseDate);
 
-  const hypedIds = new Set([...hypedUpcoming, ...hypedReleased].map((g) => g.id));
+  const hypedIds = new Set([...hypedUpcoming, ...hypedReleased].map(({ game }) => game.id));
 
-  const otherUpcoming = validGames
-    .filter((game) => {
-      if (hypedIds.has(game.id) || !isUpcoming(game)) return false;
-      const { date } = findReleaseInfo(game.release_dates);
-      return date && date <= otherUpcomingCutoff;
+  const otherUpcoming = candidates
+    .filter((candidate) => {
+      if (hypedIds.has(candidate.game.id) || candidate.releaseDate < today) return false;
+      return candidate.releaseDate <= otherUpcomingCutoff;
     })
-    .sort((a, b) => {
-      const { date: aDate } = findReleaseInfo(a.release_dates);
-      const { date: bDate } = findReleaseInfo(b.release_dates);
-      return (aDate || 0) - (bDate || 0);
-    });
+    .sort((a, b) => a.releaseDate - b.releaseDate);
 
   return [
-    ...hypedUpcoming.map((g) => transformGameData(g, true)),
-    ...hypedReleased.map((g) => transformGameData(g, true)),
-    ...otherUpcoming.map((g) => transformGameData(g, false)),
+    ...hypedUpcoming.map(({ game }) => transformGameData(game, true)),
+    ...hypedReleased.map(({ game }) => transformGameData(game, true)),
+    ...otherUpcoming.map(({ game }) => transformGameData(game, false)),
   ];
 }
 
@@ -421,6 +526,11 @@ async function updateGamesCache() {
   try {
     const rawGames = await fetchGames();
     const processedGames = categorizeGames(rawGames);
+
+    if (processedGames.length === 0 && cachedGames?.length) {
+      logger.error("Background update returned no games. Keeping existing cache.");
+      return;
+    }
 
     cachedGames = processedGames;
     cacheTimestamp = Date.now();
@@ -447,6 +557,7 @@ const app = new Elysia()
       run: updateGamesCache,
     }),
   )
+  .get("/", () => Bun.file("dist/index.html"))
   .use(staticPlugin({ assets: "dist", prefix: "/" }))
   .onRequest(({ request }) => {
     logger.info(`${request.method} ${request.url}`);

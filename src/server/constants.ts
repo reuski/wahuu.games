@@ -9,10 +9,9 @@ export const IGDB_GAME_FIELDS = [
   "name",
   "cover.url",
   "screenshots.url",
-  "release_dates.date",
-  "release_dates.platform",
-  "release_dates.release_region",
-  "release_dates.status",
+  "platforms.id",
+  "platforms.name",
+  "platforms.abbreviation",
   "summary",
   "genres.id",
   "genres.name",
@@ -32,9 +31,48 @@ export const IGDB_GAME_FIELDS = [
   "game_status",
 ];
 
+export const IGDB_RELEASE_DATE_FIELDS = ["game", "date", "platform", "release_region", "status"];
+
 export const BACKGROUND_UPDATE_INTERVAL = "0 */2 * * *";
 
+export const PLATFORM_LINUX = 3;
+export const PLATFORM_CONSOLE = -1;
 export const PLATFORM_PC = 6;
+export const PLATFORM_MAC = 14;
+export const PLATFORM_PLAYSTATION_4 = 48;
+export const PLATFORM_XBOX_ONE = 49;
+export const PLATFORM_SWITCH = 130;
+export const PLATFORM_PLAYSTATION_5 = 167;
+export const PLATFORM_XBOX_SERIES = 169;
+
+export const DESKTOP_PLATFORM_IDS = [PLATFORM_PC, PLATFORM_MAC, PLATFORM_LINUX];
+export const PLAYSTATION_PLATFORM_IDS = [PLATFORM_PLAYSTATION_5, PLATFORM_PLAYSTATION_4];
+export const XBOX_PLATFORM_IDS = [PLATFORM_XBOX_SERIES, PLATFORM_XBOX_ONE];
+export const SWITCH_PLATFORM_IDS = [PLATFORM_SWITCH];
+
+export const CALENDAR_PLATFORM_IDS = [
+  PLATFORM_PC,
+  PLATFORM_PLAYSTATION_5,
+  PLATFORM_XBOX_SERIES,
+  PLATFORM_SWITCH,
+  PLATFORM_PLAYSTATION_4,
+  PLATFORM_XBOX_ONE,
+  PLATFORM_MAC,
+  PLATFORM_LINUX,
+];
+
+export const PLATFORM_GROUPS = [
+  { id: PLATFORM_PC, ids: DESKTOP_PLATFORM_IDS, name: "PC", abbreviation: "PC", kind: "desktop" },
+  {
+    id: PLATFORM_PLAYSTATION_5,
+    ids: PLAYSTATION_PLATFORM_IDS,
+    name: "PlayStation",
+    abbreviation: "PS",
+    kind: "console",
+  },
+  { id: PLATFORM_XBOX_SERIES, ids: XBOX_PLATFORM_IDS, name: "Xbox", abbreviation: "Xbox", kind: "console" },
+  { id: PLATFORM_SWITCH, ids: SWITCH_PLATFORM_IDS, name: "Nintendo Switch", abbreviation: "Switch", kind: "console" },
+] as const;
 
 export const RELEASE_STATUS_BETA = 2;
 export const RELEASE_STATUS_EARLY_ACCESS = 3;
