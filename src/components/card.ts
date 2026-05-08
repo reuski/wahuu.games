@@ -24,43 +24,83 @@ export class Card extends LitElement {
 
   static styles = css`
     @keyframes rotate {
-      0% {
-        --gradient-angle: 0deg;
-      }
-      100% {
+      to {
         --gradient-angle: 360deg;
       }
     }
 
+    @keyframes shine {
+      from {
+        transform: translate3d(-110%, 0, 0);
+      }
+      to {
+        transform: translate3d(110%, 0, 0);
+      }
+    }
+
     :host {
+      --card-inset: var(--spacing-3);
+      --card-badge-height: 1.625rem;
+      --card-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+      --card-shadow-hover: 0 12px 24px rgba(0, 0, 0, 0.3);
+
       display: block;
       position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      box-sizing: border-box;
+      border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
       background-color: var(--color-surface-2);
-      box-shadow:
-        0 4px 6px -1px rgba(0, 0, 0, 0.3),
-        0 2px 4px -1px rgba(0, 0, 0, 0.15);
-      overflow: hidden;
-      border: 1px solid var(--color-border);
-      box-sizing: border-box;
-      isolation: isolate;
-      transition:
-        transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-        box-shadow 0.4s ease,
-        border-color 0.2s ease;
-      transform: perspective(1000px) translateZ(0);
-      will-change: transform;
+      box-shadow: var(--card-shadow);
+      transition: box-shadow 0.2s var(--card-ease);
+    }
+
+    :host::before,
+    :host::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+    }
+
+    :host::before {
+      inset: 0;
+      z-index: 19;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px var(--color-primary);
+      opacity: 0;
+      transition: opacity 0.16s var(--card-ease);
+    }
+
+    :host::after {
+      inset: -35% 0;
+      z-index: 20;
+      mix-blend-mode: screen;
+      background: linear-gradient(
+        105deg,
+        transparent 34%,
+        rgba(255, 255, 255, 0.04) 44%,
+        rgba(255, 255, 255, 0.26) 50%,
+        rgba(255, 255, 255, 0.04) 56%,
+        transparent 66%
+      );
+      opacity: 0.68;
+      transform: translate3d(-110%, 0, 0);
     }
 
     @media (hover: hover) {
       :host(:hover) {
-        transform: perspective(1000px) scale(1.02) translateY(-6px) rotateX(1deg);
-        border-color: var(--color-primary);
-        box-shadow:
-          0 20px 25px -5px rgba(0, 0, 0, 0.4),
-          0 10px 10px -5px rgba(0, 0, 0, 0.2),
-          0 0 0 1px var(--color-primary-hover);
         z-index: 2;
+        box-shadow: var(--card-shadow-hover);
+      }
+
+      :host(:hover)::before {
+        opacity: 1;
+      }
+
+      :host(:hover)::after {
+        animation: shine 0.34s var(--card-ease) both;
       }
     }
 
@@ -79,58 +119,34 @@ export class Card extends LitElement {
           border-box;
       animation: rotate 4s linear infinite;
       box-shadow:
-        0 8px 16px -4px rgba(0, 0, 0, 0.3),
-        0 0 8px -2px var(--color-primary);
+        var(--card-shadow),
+        0 0 10px -3px var(--color-primary);
     }
 
-    :host([data-hype="true"]):hover {
+    :host([data-hype="true"]:hover) {
       box-shadow:
-        0 12px 20px -5px rgba(0, 0, 0, 0.3),
-        0 0 12px -2px var(--color-primary);
+        var(--card-shadow-hover),
+        0 0 14px -3px var(--color-primary);
     }
 
-    :host::after {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
+    a,
+    a:hover {
+      display: block;
       height: 100%;
-      background: linear-gradient(
-        105deg,
-        transparent 20%,
-        rgba(255, 255, 255, 0.05) 40%,
-        rgba(255, 255, 255, 0.3) 50%,
-        rgba(255, 255, 255, 0.05) 60%,
-        transparent 80%
-      );
-      transform: translateX(-100%);
-      transition: transform 0.4s;
-      pointer-events: none;
-      z-index: 10;
-    }
-
-    :host(:hover)::after {
-      transform: translateX(100%);
-      transition: transform 0.3s ease-in-out;
+      color: inherit;
+      text-decoration: none;
     }
 
     .image-container {
       position: relative;
       overflow: hidden;
       width: 100%;
-      border-radius: 0;
+      aspect-ratio: 3 / 4;
       background-color: var(--color-surface-3);
     }
 
-    .aspect-container {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 3 / 4;
-    }
-
     @media (max-width: 768px) {
-      .aspect-container {
+      .image-container {
         aspect-ratio: 16 / 9;
       }
     }
@@ -140,60 +156,72 @@ export class Card extends LitElement {
       inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
+      object-position: center;
       transition:
-        opacity 0.2s ease,
-        transform 0.4s ease;
-    }
-
-    .card-image.screenshot {
-      opacity: 0;
-      z-index: 2;
+        opacity 0.18s var(--card-ease),
+        transform 0.26s var(--card-ease);
     }
 
     .card-image.cover {
-      opacity: 1;
       z-index: 1;
+      opacity: 1;
+    }
+
+    .card-image.screenshot {
+      z-index: 2;
+      opacity: 0;
     }
 
     @media (hover: hover) {
-      :host(:hover) .card-image.screenshot {
-        opacity: 1;
-        transform: scale(1.1);
+      :host(:hover) .card-image {
+        transform: scale(1.045);
       }
 
       :host(:hover) .card-image.cover {
         opacity: 0;
-        transform: scale(1.1);
+      }
+
+      :host(:hover) .card-image.screenshot {
+        opacity: 1;
       }
     }
 
     @media (max-width: 768px) {
-      .card-image.screenshot {
-        opacity: 1;
-      }
       .card-image.cover {
         display: none;
+      }
+
+      .card-image.screenshot {
+        opacity: 1;
       }
     }
 
     .summary-overlay {
       position: absolute;
       inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: flex-end;
+      pointer-events: none;
+      opacity: 0;
       background: linear-gradient(
         to top,
-        rgba(0, 0, 0, 0.95) 0%,
-        rgba(0, 0, 0, 0.7) 40%,
-        transparent 100%
+        rgba(0, 0, 0, 0.94) 0%,
+        rgba(0, 0, 0, 0.78) 48%,
+        rgba(0, 0, 0, 0.18) 100%
       );
-      opacity: 0;
-      transition: opacity 0.2s ease;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      z-index: 5;
-      pointer-events: none;
-      backdrop-filter: blur(2px);
+      backface-visibility: hidden;
+      transform: translateZ(0);
+      transition: opacity 0.18s var(--card-ease);
+      will-change: opacity;
+    }
+
+    .summary-content {
+      box-sizing: border-box;
+      width: 100%;
+      max-height: 100%;
+      padding: var(--card-inset);
     }
 
     @media (hover: hover) {
@@ -208,75 +236,132 @@ export class Card extends LitElement {
       }
     }
 
-    .summary-content {
-      padding: var(--spacing-4);
-      transform: translateY(100%);
-      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    :host(:hover) .summary-content {
-      transform: translateY(0);
+    .summary-text {
+      display: -webkit-box;
+      overflow: hidden;
+      margin: 0;
+      color: var(--color-text-1);
+      font-size: var(--text-base);
+      font-weight: 400;
+      line-height: 1.42;
+      letter-spacing: 0.005em;
+      overflow-wrap: break-word;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 1);
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 7;
     }
 
     @media (max-width: 768px) {
-      .summary-content {
-        transform: translateY(0);
+      .summary-text {
+        -webkit-line-clamp: 5;
       }
     }
 
-    .summary-text {
-      font-size: var(--text-sm);
-      color: var(--color-text-1);
-      line-height: 1.5;
-      margin: 0;
-      display: -webkit-box;
-      -webkit-line-clamp: 5;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 1);
-      font-weight: 400;
-      letter-spacing: 0.01em;
-    }
-
     .card-content {
-      padding: var(--spacing-4);
       position: relative;
       z-index: 2;
-      background-color: var(--color-surface-2);
+      display: grid;
+      gap: var(--spacing-1);
+      padding: var(--card-inset);
       border-top: 1px solid var(--color-surface-3);
+      background-color: var(--color-surface-2);
     }
 
     .card-title {
       overflow: hidden;
+      margin: 0;
+      color: var(--color-text-1);
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: 400;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: var(--color-text-1);
-      margin: 0 0 var(--spacing-1) 0;
-      font-size: var(--text-lg);
-      font-family: var(--font-display);
-      font-weight: 400;
-      letter-spacing: 0.02em;
     }
 
     .card-date {
-      color: var(--color-text-3);
       margin: 0;
+      color: var(--color-text-3);
       font-size: var(--text-sm);
       font-weight: 400;
+      line-height: 1.3;
+    }
+
+    .platform-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--spacing-1);
+      max-width: 100%;
+      transition: opacity 0.16s var(--card-ease);
+    }
+
+    .platform-badges.image-badges {
+      position: absolute;
+      right: var(--card-inset);
+      bottom: var(--card-inset);
+      left: var(--card-inset);
+      z-index: 6;
+    }
+
+    .platform-badges.summary-badges {
+      margin-bottom: var(--spacing-2);
+      opacity: 0;
+    }
+
+    @media (hover: hover) {
+      :host(:hover) .summary-overlay ~ .platform-badges.image-badges {
+        opacity: 0;
+      }
+
+      :host(:hover) .platform-badges.summary-badges {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .platform-badges.image-badges {
+        display: none;
+      }
+
+      .platform-badges.summary-badges {
+        opacity: 1;
+      }
+    }
+
+    .platform-badge,
+    .status-badge,
+    .popscore-badge {
+      box-sizing: border-box;
+      min-height: var(--card-badge-height);
+      border: 1px solid var(--color-border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      font-size: var(--text-xs);
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .platform-badge,
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: var(--radius-sm);
+      padding: 0 var(--spacing-2);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .platform-badge {
+      background-color: var(--color-surface-1);
+      color: var(--color-text-2);
     }
 
     .status-badge {
       position: absolute;
+      top: var(--card-inset);
+      left: var(--card-inset);
       z-index: 10;
-      border-radius: var(--radius-sm);
-      padding: var(--spacing-1) var(--spacing-2);
-      font-size: var(--text-xs);
-      font-weight: 700;
-      text-transform: uppercase;
-      top: var(--spacing-2);
-      left: var(--spacing-2);
-      letter-spacing: 0.05em;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
     }
 
     .status-badge.alpha {
@@ -296,24 +381,24 @@ export class Card extends LitElement {
 
     .popscore-badge {
       position: absolute;
-      top: var(--spacing-2);
-      right: var(--spacing-2);
+      top: var(--card-inset);
+      right: var(--card-inset);
       z-index: 10;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: var(--spacing-1);
       border-radius: var(--radius-full);
+      border-color: var(--color-neutral-light);
+      padding: 0 var(--spacing-2);
       background-color: var(--color-white-bone);
-      backdrop-filter: none;
-      border: 1px solid var(--color-neutral-light); /* Use new subtle neutral light color */
-      padding: var(--spacing-1) var(--spacing-2);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      transition: transform 0.2s ease;
+      color: var(--color-surface-1);
+      transition: transform 0.16s var(--card-ease);
     }
 
-    :host(:hover) .popscore-badge {
-      transform: scale(1.1);
-      background-color: var(--color-white-bone);
+    @media (hover: hover) {
+      :host(:hover) .popscore-badge {
+        transform: scale(1.06);
+      }
     }
 
     .popscore-badge svg {
@@ -323,19 +408,36 @@ export class Card extends LitElement {
     }
 
     .popscore-badge span {
-      font-size: var(--text-xs);
-      font-weight: 700;
-      color: var(--color-surface-1);
+      color: inherit;
     }
 
-    a,
-    a:hover {
-      color: inherit;
-      text-decoration: none;
-      display: block;
-      height: 100%;
+    @media (prefers-reduced-motion: reduce) {
+      :host,
+      :host::before,
+      :host::after,
+      .card-image,
+      .summary-overlay,
+      .summary-content,
+      .platform-badges,
+      .popscore-badge {
+        animation: none;
+        transition: none;
+      }
     }
   `;
+
+  private getPlatformBadges(placement: "image-badges" | "summary-badges" = "image-badges") {
+    const platforms = this.game?.platforms || [];
+    if (!platforms.length) return null;
+
+    const title = platforms.map((platform) => platform.name).join(", ");
+
+    return html`
+      <div class="platform-badges ${placement}" title=${title}>
+        ${platforms.map((platform) => html` <span class="platform-badge">${platform.abbreviation || platform.name}</span> `)}
+      </div>
+    `;
+  }
 
   private getGameStatusBadge() {
     const statusInfo = getGameStatusInfo(this.game?.gameStatus);
@@ -388,28 +490,22 @@ export class Card extends LitElement {
 
     const content = html`
       <div class="image-container">
-        <div class="aspect-container">
-          <img src="${coverImage}" alt="${name}" class="card-image cover" loading="lazy" />
-          <img
-            src="${screenshotImage}"
-            alt="${name}"
-            class="card-image screenshot"
-            loading="lazy"
-          />
-
-          ${this.getGameStatusBadge()} ${this.getPopScoreBadge()}
-          ${
-            summary
-              ? html`
-                <div class="summary-overlay">
-                  <div class="summary-content">
-                    <p class="summary-text">${summary}</p>
-                  </div>
+        <img src="${coverImage}" alt="${name}" class="card-image cover" loading="lazy" />
+        <img src="${screenshotImage}" alt="${name}" class="card-image screenshot" loading="lazy" />
+        ${this.getGameStatusBadge()} ${this.getPopScoreBadge()}
+        ${
+          summary
+            ? html`
+              <div class="summary-overlay">
+                <div class="summary-content">
+                  ${this.getPlatformBadges("summary-badges")}
+                  <p class="summary-text">${summary}</p>
                 </div>
-              `
-              : ""
-          }
-        </div>
+              </div>
+            `
+            : ""
+        }
+        ${this.getPlatformBadges()}
       </div>
       <div class="card-content">
         <h2 class="card-title" title="${name}">${name}</h2>
