@@ -21,6 +21,12 @@ export const IGDB_GAME_FIELDS = [
   "player_perspectives.id",
   "player_perspectives.name",
   "hypes",
+  "follows",
+  "rating_count",
+  "total_rating_count",
+  "aggregated_rating_count",
+  "franchises.id",
+  "collections.id",
   "websites.url",
   "websites.type",
   "game_status",
@@ -35,7 +41,11 @@ export const RELEASE_STATUS_EARLY_ACCESS = 3;
 export const RELEASE_STATUS_FULL = 6;
 
 export const REGION_EUROPE = 1;
+export const REGION_NORTH_AMERICA = 2;
 export const REGION_WORLDWIDE = 8;
+
+export const PREFERRED_RELEASE_REGION_IDS = [REGION_WORLDWIDE, REGION_EUROPE, REGION_NORTH_AMERICA];
+export const VISIBLE_RELEASE_STATUS_IDS = [RELEASE_STATUS_FULL];
 
 export const WEBSITE_TYPE_OFFICIAL = 1;
 export const WEBSITE_TYPE_STEAM = 13;
@@ -46,15 +56,20 @@ export const GAME_STATUS_RELEASED = 0;
 export const GAME_STATUS_ALPHA = 2;
 export const GAME_STATUS_BETA = 3;
 export const GAME_STATUS_EARLY_ACCESS = 4;
+export const GAME_STATUS_OFFLINE = 5;
+export const GAME_STATUS_CANCELLED = 6;
+export const GAME_STATUS_DELISTED = 8;
 
-export const EXCLUDED_GENRE_IDS = [14, 34, 35];
+export const EXCLUDED_CALENDAR_GAME_STATUS_IDS = [GAME_STATUS_OFFLINE, GAME_STATUS_CANCELLED, GAME_STATUS_DELISTED];
+export const EXCLUDED_GENRE_IDS = [26, 34, 35];
 
 export const HYPED_UPCOMING_COUNT = 8;
 export const HYPED_RELEASED_COUNT = 4;
 
 export const PERCENTILE_90 = 0.9;
-export const SCORE_CAP = 1.5;
-export const MIN_HYPED_SCORE = 0.3;
+export const SCORE_CAP = 1.25;
+export const MAX_POP_SCORE = 1;
+export const MIN_HYPED_SCORE = 0.25;
 
 export const UPCOMING_GAMES_DAYS_AHEAD = 14;
 export const OTHER_UPCOMING_GAMES_DAYS_AHEAD = 7;
@@ -71,21 +86,25 @@ export const POPULARITY_TYPE_MAP = {
 } as const;
 
 export const UPCOMING_WEIGHTS: Record<string, number> = {
-  mostWishlistedUpcoming: 0.35,
-  hypes: 0.25,
-  wantToPlay: 0.15,
-  steam24hrPeakPlayers: 0.1,
-  igdbVisits: 0.1,
-  steamPositiveReviews: 0.05,
+  mostWishlistedUpcoming: 0.3,
+  hypes: 0.22,
+  follows: 0.18,
+  wantToPlay: 0.12,
+  igdbVisits: 0.08,
+  establishedSeries: 0.06,
+  steam24hrPeakPlayers: 0.03,
+  steamPositiveReviews: 0.01,
 };
 
 export const RELEASED_WEIGHTS: Record<string, number> = {
-  steam24hrPeakPlayers: 0.25,
-  steamPositiveReviews: 0.25,
-  globalTopSellers: 0.2,
+  steam24hrPeakPlayers: 0.24,
+  steamPositiveReviews: 0.2,
+  globalTopSellers: 0.18,
+  igdbPlaying: 0.12,
   igdbVisits: 0.1,
-  wantToPlay: 0.1,
-  igdbPlaying: 0.1,
+  ratingCount: 0.08,
+  follows: 0.05,
+  wantToPlay: 0.03,
 };
 
 export const STATUS_SCORE_MULTIPLIERS: Record<number, number> = {

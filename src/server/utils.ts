@@ -4,11 +4,11 @@ import {
   GAME_STATUS_MAP,
   GAME_STATUS_RELEASED,
   PLATFORM_PC,
-  REGION_EUROPE,
-  REGION_WORLDWIDE,
+  PREFERRED_RELEASE_REGION_IDS,
   RELEASE_STATUS_BETA,
   RELEASE_STATUS_EARLY_ACCESS,
   RELEASE_STATUS_FULL,
+  VISIBLE_RELEASE_STATUS_IDS,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
 } from "./constants";
@@ -29,8 +29,16 @@ export function getDateFromNow(days: number): number {
   return Math.floor((Date.now() + days * 24 * 60 * 60 * 1000) / 1000);
 }
 
+export function getEndOfDay(offsetDays = 0): number {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offsetDays);
+  date.setUTCHours(23, 59, 59, 999);
+  return Math.floor(date.getTime() / 1000);
+}
+
 export function getEndOfMonth(): number {
-  return Math.floor(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getTime() / 1000);
+  const now = new Date();
+  return Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59) / 1000);
 }
 
 export function getRelativeTime(date: string | Date | number): RelativeTimeResult {
@@ -74,29 +82,29 @@ export function findReleaseInfo(releaseDates?: IGDBGame["release_dates"]): {
 } {
   if (!releaseDates?.length) return {};
 
-  const qualifying = releaseDates.filter(
-    (d) =>
-      (d.status === RELEASE_STATUS_FULL ||
-        d.status === RELEASE_STATUS_EARLY_ACCESS ||
-        d.status === RELEASE_STATUS_BETA) &&
-      d.platform === PLATFORM_PC &&
-      (d.release_region === REGION_WORLDWIDE || d.release_region === REGION_EUROPE),
+  const fullPcReleases = releaseDates.filter(
+    (d) => VISIBLE_RELEASE_STATUS_IDS.includes(d.status) && d.platform === PLATFORM_PC,
   );
 
-  if (!qualifying.length) return {};
+  if (!fullPcReleases.length) return {};
+
+  const preferredRegionalReleases = fullPcReleases.filter((d) =>
+    PREFERRED_RELEASE_REGION_IDS.includes(d.release_region),
+  );
+  const qualifying = preferredRegionalReleases.length ? preferredRegionalReleases : fullPcReleases;
 
   const now = getStartOfDay();
   const upcoming = qualifying.filter((d) => d.date >= now).sort((a, b) => a.date - b.date);
 
   if (upcoming.length) {
-    // biome-ignore lint/style/noNonNullAssertion: length check guarantees element exists
-    const first = upcoming[0]!;
-    return { date: first.date, status: first.status };
+    const first = upcoming[0];
+    if (first) return { date: first.date, status: first.status };
   }
 
-  // biome-ignore lint/style/noNonNullAssertion: qualifying is non-empty (checked above)
-  const latest = qualifying.sort((a, b) => b.date - a.date)[0]!;
-  return { date: latest.date, status: latest.status };
+  const latest = qualifying.sort((a, b) => b.date - a.date)[0];
+  if (latest) return { date: latest.date, status: latest.status };
+
+  return {};
 }
 
 export function isUpcoming(game: IGDBGame): boolean {
@@ -144,6 +152,7 @@ export function getGameStatusInfo(status?: number | null): GameStatusInfo | null
 }
 
 export function resolveGameStatus(gameStatus?: number | null, releaseStatus?: number): number | undefined {
+  if (releaseStatus === RELEASE_STATUS_FULL) return undefined;
   if (gameStatus != null && gameStatus !== GAME_STATUS_RELEASED) return gameStatus;
 
   if (releaseStatus === RELEASE_STATUS_EARLY_ACCESS) return GAME_STATUS_EARLY_ACCESS;

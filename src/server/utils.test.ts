@@ -6,6 +6,7 @@ import {
   GAME_STATUS_RELEASED,
   PLATFORM_PC,
   REGION_EUROPE,
+  REGION_NORTH_AMERICA,
   REGION_WORLDWIDE,
   RELEASE_STATUS_BETA,
   RELEASE_STATUS_EARLY_ACCESS,
@@ -18,6 +19,7 @@ import {
   findReleaseInfo,
   generateCoverUrl,
   getDateFromNow,
+  getEndOfDay,
   getGameStatusInfo,
   getRelativeTime,
   getStartOfDay,
@@ -60,6 +62,16 @@ describe("utils", () => {
       const now = Math.floor(Date.now() / 1000);
       const fiveDays = getDateFromNow(5);
       expect(fiveDays - now).toBe(5 * 24 * 60 * 60);
+    });
+  });
+
+  describe("getEndOfDay", () => {
+    it("returns the end of a UTC day", () => {
+      const timestamp = getEndOfDay();
+      const date = new Date(timestamp * 1000);
+      expect(date.getUTCHours()).toBe(23);
+      expect(date.getUTCMinutes()).toBe(59);
+      expect(date.getUTCSeconds()).toBe(59);
     });
   });
 
@@ -128,6 +140,39 @@ describe("utils", () => {
         date: 1234567890,
         status: RELEASE_STATUS_FULL,
       });
+    });
+
+    it("accepts North American PC releases", () => {
+      const releaseDates = [
+        {
+          platform: PLATFORM_PC,
+          release_region: REGION_NORTH_AMERICA,
+          date: 1234567890,
+          status: RELEASE_STATUS_FULL,
+        },
+      ];
+      expect(findReleaseInfo(releaseDates)).toEqual({
+        date: 1234567890,
+        status: RELEASE_STATUS_FULL,
+      });
+    });
+
+    it("ignores early access and beta release dates", () => {
+      const releaseDates = [
+        {
+          platform: PLATFORM_PC,
+          release_region: REGION_WORLDWIDE,
+          date: 1234567890,
+          status: RELEASE_STATUS_EARLY_ACCESS,
+        },
+        {
+          platform: PLATFORM_PC,
+          release_region: REGION_WORLDWIDE,
+          date: 1234567891,
+          status: RELEASE_STATUS_BETA,
+        },
+      ];
+      expect(findReleaseInfo(releaseDates)).toEqual({});
     });
 
     it("returns upcoming release if available", () => {
@@ -272,8 +317,8 @@ describe("utils", () => {
   });
 
   describe("resolveGameStatus", () => {
-    it("returns game status if not released", () => {
-      expect(resolveGameStatus(GAME_STATUS_BETA, RELEASE_STATUS_FULL)).toBe(GAME_STATUS_BETA);
+    it("does not surface prerelease game status for full releases", () => {
+      expect(resolveGameStatus(GAME_STATUS_BETA, RELEASE_STATUS_FULL)).toBeUndefined();
     });
 
     it("returns early‑access from release status", () => {

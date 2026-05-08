@@ -46,6 +46,12 @@ export interface IGDBGame {
   genres?: { id: number; name: string }[];
   game_modes?: { id: number; name: string }[];
   hypes?: number;
+  follows?: number;
+  rating_count?: number;
+  total_rating_count?: number;
+  aggregated_rating_count?: number;
+  franchises?: { id: number }[];
+  collections?: { id: number }[];
   websites?: { url: string; type: number }[];
   game_status?: number;
   player_perspectives?: { id: number; name: string }[];

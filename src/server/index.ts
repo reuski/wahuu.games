@@ -4,11 +4,8 @@ import { staticPlugin } from "@elysiajs/static";
 import { Elysia } from "elysia";
 import {
   BACKGROUND_UPDATE_INTERVAL,
+  EXCLUDED_CALENDAR_GAME_STATUS_IDS,
   EXCLUDED_GENRE_IDS,
-  GAME_STATUS_ALPHA,
-  GAME_STATUS_BETA,
-  GAME_STATUS_EARLY_ACCESS,
-  GAME_STATUS_RELEASED,
   GAME_TYPE_MAIN_GAME,
   HYPED_RELEASED_COUNT,
   HYPED_UPCOMING_COUNT,
@@ -18,16 +15,13 @@ import {
   IGDB_MAX_RETRIES,
   IGDB_PAGE_LIMIT,
   IGDB_REQUEST_INTERVAL_MS,
+  MAX_POP_SCORE,
   MIN_HYPED_SCORE,
   OTHER_UPCOMING_GAMES_DAYS_AHEAD,
   PERCENTILE_90,
   PLATFORM_PC,
   POPULARITY_TYPE_MAP,
   RECENT_GAMES_DAYS_AGO,
-  REGION_EUROPE,
-  REGION_WORLDWIDE,
-  RELEASE_STATUS_BETA,
-  RELEASE_STATUS_EARLY_ACCESS,
   RELEASE_STATUS_FULL,
   RELEASED_WEIGHTS,
   SCORE_CAP,
@@ -39,8 +33,9 @@ import logger, { getLogs } from "./logger";
 import { type Game, GamesResponseSchema, type IGDBGame, type TwitchToken } from "./types";
 import {
   findReleaseInfo,
-  getDateFromNow,
+  getEndOfDay,
   getEndOfMonth,
+  getStartOfDay,
   isUpcoming,
   resolveGameStatus,
   sleep,
@@ -137,21 +132,16 @@ async function getTwitchToken(): Promise<string> {
 }
 
 function buildGamesQuery(offset = 0): string {
-  const queryStartDate = getDateFromNow(-RECENT_GAMES_DAYS_AGO);
-  const queryEndDateCandidate = getDateFromNow(UPCOMING_GAMES_DAYS_AHEAD);
-  const endOfMonth = getEndOfMonth();
-  const finalQueryEndDate = Math.max(queryEndDateCandidate, endOfMonth);
+  const queryStartDate = getStartOfDay(-RECENT_GAMES_DAYS_AGO);
+  const queryEndDateCandidate = getEndOfDay(UPCOMING_GAMES_DAYS_AHEAD);
+  const finalQueryEndDate = Math.max(queryEndDateCandidate, getEndOfMonth());
 
   return `
     fields ${IGDB_GAME_FIELDS.join(", ")};
     where
-      platforms = (${PLATFORM_PC}) &
       game_type = ${GAME_TYPE_MAIN_GAME} &
-      (game_status = null | game_status = ${GAME_STATUS_RELEASED} | game_status = ${GAME_STATUS_ALPHA} | game_status = ${GAME_STATUS_BETA} | game_status = ${GAME_STATUS_EARLY_ACCESS}) &
-      genres != (${EXCLUDED_GENRE_IDS.join(",")}) &
       release_dates.platform = ${PLATFORM_PC} &
-      release_dates.status = (${RELEASE_STATUS_FULL}, ${RELEASE_STATUS_EARLY_ACCESS}, ${RELEASE_STATUS_BETA}) &
-      release_dates.release_region = (${REGION_WORLDWIDE}, ${REGION_EUROPE}) &
+      release_dates.status = ${RELEASE_STATUS_FULL} &
       version_parent = null &
       parent_game = null &
       release_dates.date >= ${queryStartDate} &
@@ -176,7 +166,7 @@ async function fetchPopularityPrimitives(games: IGDBGame[], token: string): Prom
     const chunkIds = games.slice(i, i + chunkSize).map((g) => g.id);
     const chunk = await fetcher<PopularityPrimitive[]>(
       "popularity_primitives",
-      `fields *; where game_id = (${chunkIds.join(",")}) & popularity_type = (1, 2, 3, 5, 6, 9, 10); limit ${IGDB_PAGE_LIMIT};`,
+      `fields *; where game_id = (${chunkIds.join(",")}) & popularity_type = (${Object.keys(POPULARITY_TYPE_MAP).join(", ")}); limit ${IGDB_PAGE_LIMIT};`,
       token,
     );
     primitives.push(...chunk);
@@ -197,33 +187,81 @@ function groupPrimitivesByGame(primitives: PopularityPrimitive[]): Map<number, R
   return map;
 }
 
-function calculatePercentiles(primitives: PopularityPrimitive[], games: IGDBGame[]): Record<string, number> {
+function getDirectPopularityMetric(game: IGDBGame, key: string): number | undefined {
+  switch (key) {
+    case "hypes":
+      return game.hypes ?? 0;
+    case "follows":
+      return game.follows ?? 0;
+    case "ratingCount":
+      return Math.max(game.total_rating_count ?? 0, game.rating_count ?? 0, game.aggregated_rating_count ?? 0);
+    case "establishedSeries":
+      return (game.franchises?.length || 0) + (game.collections?.length || 0) > 0 ? 1 : 0;
+    default:
+      return undefined;
+  }
+}
+
+function getPopularityMetric(game: IGDBGame, gamePrimitives: Record<string, number>, key: string): number {
+  const direct = getDirectPopularityMetric(game, key);
+  return direct ?? gamePrimitives[key] ?? 0;
+}
+
+function calculatePercentile(values: number[], percentile: number): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+
+  const position = (sorted.length - 1) * percentile;
+  const lowerIndex = Math.floor(position);
+  const upperIndex = Math.ceil(position);
+  const lowerValue = sorted[lowerIndex] ?? 0;
+  const upperValue = sorted[upperIndex] ?? lowerValue;
+
+  return lowerValue + (upperValue - lowerValue) * (position - lowerIndex);
+}
+
+function createMetricValues(metricKeys: string[]): Record<string, number[]> {
   const metricValues: Record<string, number[]> = {};
-  const weightKeys = new Set([...Object.keys(UPCOMING_WEIGHTS), ...Object.keys(RELEASED_WEIGHTS)]);
+  for (const key of metricKeys) metricValues[key] = [];
+  return metricValues;
+}
 
-  for (const key of weightKeys) metricValues[key] = [];
-
+function addPrimitiveMetricValues(
+  primitives: PopularityPrimitive[],
+  gameIds: Set<number>,
+  metricValues: Record<string, number[]>,
+): void {
   for (const p of primitives) {
+    if (!gameIds.has(p.game_id) || p.value <= 0) continue;
+
     const key = POPULARITY_TYPE_MAP[p.popularity_type as keyof typeof POPULARITY_TYPE_MAP];
     if (key && metricValues[key]) metricValues[key].push(p.value);
   }
+}
 
-  for (const g of games) {
-    if (g.hypes) {
-      metricValues.hypes ??= [];
-      metricValues.hypes.push(g.hypes);
+function addDirectMetricValues(games: IGDBGame[], metricKeys: string[], metricValues: Record<string, number[]>): void {
+  for (const game of games) {
+    for (const key of metricKeys) {
+      const direct = getDirectPopularityMetric(game, key);
+      if (direct && direct > 0) metricValues[key]?.push(direct);
     }
   }
+}
+
+function calculatePercentiles(
+  primitives: PopularityPrimitive[],
+  games: IGDBGame[],
+  metricKeys: string[],
+): Record<string, number> {
+  const gameIds = new Set(games.map((g) => g.id));
+  const metricValues = createMetricValues(metricKeys);
+
+  addPrimitiveMetricValues(primitives, gameIds, metricValues);
+  addDirectMetricValues(games, metricKeys, metricValues);
 
   const percentiles: Record<string, number> = {};
   for (const [metric, values] of Object.entries(metricValues)) {
-    if (values.length === 0) {
-      percentiles[metric] = 0;
-      continue;
-    }
-    const sorted = [...values].sort((a, b) => a - b);
-    const index = Math.floor(sorted.length * PERCENTILE_90);
-    percentiles[metric] = sorted[index] || sorted[sorted.length - 1] || 1;
+    percentiles[metric] = calculatePercentile(values, PERCENTILE_90);
   }
 
   return percentiles;
@@ -238,7 +276,7 @@ function calculateGameScore(
   let rawScore = 0;
 
   for (const [key, weight] of Object.entries(weights)) {
-    const raw = key === "hypes" ? game.hypes || 0 : gamePrimitives[key] || 0;
+    const raw = getPopularityMetric(game, gamePrimitives, key);
     const percentile = percentiles[key] ?? 0;
     const normalized = percentile > 0 && raw > 0 ? Math.min(Math.log1p(raw) / Math.log1p(percentile), SCORE_CAP) : 0;
     rawScore += normalized * weight;
@@ -248,16 +286,20 @@ function calculateGameScore(
   const gameStatus = resolveGameStatus(game.game_status, releaseStatus);
   const multiplier = (gameStatus != null && STATUS_SCORE_MULTIPLIERS[gameStatus]) || 1;
 
-  return rawScore * multiplier;
+  return Math.min(rawScore * multiplier, MAX_POP_SCORE);
 }
 
 async function attachPopularity(games: IGDBGame[], token: string): Promise<void> {
   const primitives = await fetchPopularityPrimitives(games, token);
   const primitivesByGame = groupPrimitivesByGame(primitives);
-  const percentiles = calculatePercentiles(primitives, games);
+  const upcomingGames = games.filter(isUpcoming);
+  const releasedGames = games.filter((game) => !isUpcoming(game));
+  const upcomingPercentiles = calculatePercentiles(primitives, upcomingGames, Object.keys(UPCOMING_WEIGHTS));
+  const releasedPercentiles = calculatePercentiles(primitives, releasedGames, Object.keys(RELEASED_WEIGHTS));
 
   for (const game of games) {
     const gamePrimitives = primitivesByGame.get(game.id) || {};
+    const percentiles = isUpcoming(game) ? upcomingPercentiles : releasedPercentiles;
     const score = calculateGameScore(game, gamePrimitives, percentiles);
 
     if (score >= MIN_HYPED_SCORE) {
@@ -296,14 +338,30 @@ async function fetchGames(): Promise<IGDBGame[]> {
 let cachedGames: Game[] | null = null;
 let cacheTimestamp = 0;
 
-function categorizeGames(games: IGDBGame[]): Game[] {
-  const validGames = games.filter((g) => g.cover || (g.screenshots && g.screenshots.length > 0));
+function hasCalendarMedia(game: IGDBGame): boolean {
+  return !!(game.cover || (game.screenshots && game.screenshots.length > 0));
+}
 
-  const upcomingGamesEndDate = getDateFromNow(UPCOMING_GAMES_DAYS_AHEAD);
-  const endOfMonth = getEndOfMonth();
-  const hypedEndDate = Math.max(upcomingGamesEndDate, endOfMonth);
-  const recentGamesStartDate = getDateFromNow(-RECENT_GAMES_DAYS_AGO);
-  const otherUpcomingCutoff = getDateFromNow(OTHER_UPCOMING_GAMES_DAYS_AHEAD);
+function hasUsefulCalendarGenre(game: IGDBGame): boolean {
+  if (!game.genres?.length) return true;
+  return game.genres.some((genre) => !EXCLUDED_GENRE_IDS.includes(genre.id));
+}
+
+function isFullReleaseCandidate(game: IGDBGame): boolean {
+  const { status } = findReleaseInfo(game.release_dates);
+  if (status !== RELEASE_STATUS_FULL) return false;
+
+  return game.game_status == null || !EXCLUDED_CALENDAR_GAME_STATUS_IDS.includes(game.game_status);
+}
+
+function categorizeGames(games: IGDBGame[]): Game[] {
+  const validGames = games.filter(
+    (game) => hasCalendarMedia(game) && hasUsefulCalendarGenre(game) && isFullReleaseCandidate(game),
+  );
+
+  const hypedEndDate = Math.max(getEndOfDay(UPCOMING_GAMES_DAYS_AHEAD), getEndOfMonth());
+  const recentGamesStartDate = getStartOfDay(-RECENT_GAMES_DAYS_AGO);
+  const otherUpcomingCutoff = getEndOfDay(OTHER_UPCOMING_GAMES_DAYS_AHEAD);
 
   const upcoming = validGames.filter((game) => {
     if (!isUpcoming(game)) return false;
