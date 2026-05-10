@@ -1,192 +1,122 @@
 # Wahuu Games
 
-A modern, high-performance game discovery platform built for PC gamers. Wahuu Games aggregates recent releases and upcoming titles, using a custom "PopScore" algorithm to highlight the most hyped games.
-
-## Overview
-
-Wahuu Games provides a clean, fast interface to explore the PC gaming landscape. It leverages the IGDB API to fetch game data, ensuring users stay updated with the latest releases and trends. The project focuses on performance, simplicity, and a modern developer experience using the Bun runtime.
+A fast, minimal game discovery platform aggregating recent releases and upcoming titles across PC and consoles. Uses a custom PopScore algorithm to surface the most anticipated games.
 
 ## Core Features
 
-- **Curated Game Lists:** Displays "Fresh" (Recent) and "Hyped" (Upcoming/Popular) PC games.
-- **PopScore:** A custom popularity metric that combines IGDB visits, wishlists, Steam player counts, and reviews to calculate a hype score (0-100).
-- **Smart Caching:** In-memory caching with background updates (every 2 hours) ensures sub-millisecond API response times while keeping data fresh.
-- **Robust Backend:** Built with ElysiaJS, featuring rate limiting, automatic retries, and robust error handling for external API interactions.
-- **Modern Frontend:** Built with Lit Web Components for a lightweight, standards-based UI.
-- **Zero-Dependency Styling:** Uses Plain CSS with CSS Custom Properties for a flexible, themeable design system (no Tailwind dependency).
-- **End-to-End Type Safety:** Leverages Elysia Eden to share types directly between the backend and frontend.
+- **Curated Calendar:** "Hyped" and "Other Upcoming" games, plus recent releases.
+- **PopScore:** Custom 0-1 hype metric combining IGDB visits, wishlists, Steam players, reviews, and follows. Displayed as 0-100 in the UI.
+- **Smart Caching:** In-memory cache with background cron updates (every 2h) for sub-millisecond API responses.
+- **Robust Backend:** ElysiaJS with rate limiting, retries, and error handling for IGDB API interactions.
+- **Modern Frontend:** Lit Web Components with Shadow DOM, plain CSS, and CSS Custom Properties.
+- **Type Safety:** End-to-end via Elysia Eden Treaty.
 
 ## Tech Stack
 
-- **Runtime & Tooling:** [Bun](https://bun.sh)
-- **Backend Framework:** [ElysiaJS](https://elysiajs.com)
-- **Frontend Library:** [Lit](https://lit.dev)
-- **Build Tool:** [Bun Bundler](https://bun.sh/docs/bundler)
-- **Styling:** Plain CSS (CSS Modules/Variables)
+- **Runtime:** [Bun](https://bun.sh)
+- **Backend:** [ElysiaJS](https://elysiajs.com)
+- **Frontend:** [Lit](https://lit.dev)
+- **Styling:** Plain CSS (CSS Custom Properties)
 - **Data Source:** [IGDB API](https://api-docs.igdb.com/)
 
 ## Project Structure
 
 ```
-/
-├── config/                 # Configuration files
-├── data/                   # Static data mapping (genres, platforms, etc.)
-├── docs/                   # Documentation (merged into README)
 ├── src/
-│   ├── components/         # Lit Web Components
-│   │   ├── app.ts          # Main application entry
-│   │   ├── card.ts         # Game display card
-│   │   ├── grid.ts         # Responsive grid layout
-│   │   └── ...
-│   ├── server/             # Backend Logic
-│   │   ├── index.ts        # Main server entry & API logic
-│   │   ├── constants.ts    # Config & Algorithm weights
-│   │   ├── logger.ts       # Custom in-memory logger
-│   │   └── types.ts        # Shared TypeScript definitions
-│   ├── styles/             # Global CSS
-│   │   ├── main.css        # Base styles & Reset
-│   │   └── theme.css       # CSS Variables (Colors, Spacing)
-│   └── main.ts             # Frontend entry point
-├── index.html              # App entry HTML
-├── build.ts                # Bun build script
-├── dev.ts                  # Dev server orchestrator
-└── package.json            # Dependencies & Scripts
+│   ├── components/       # Lit Web Components
+│   │   ├── app.ts        # Root component (app-main)
+│   │   ├── card.ts       # Game card (card-main)
+│   │   ├── grid.ts       # Responsive grid (grid-main)
+│   │   ├── layout.ts     # Layout wrapper (layout-main)
+│   │   ├── footer.ts     # Footer (footer-main)
+│   │   ├── spinner.ts    # Loading spinner (spinner-main)
+│   │   └── error.ts      # Error boundary (error-main)
+│   ├── server/           # Backend logic
+│   │   ├── index.ts      # Elysia app, IGDB fetching, caching
+│   │   ├── constants.ts  # Config, weights, platform IDs
+│   │   ├── types.ts      # Shared TypeBox schemas
+│   │   ├── utils.ts      # Transformers and helpers
+│   │   └── logger.ts     # In-memory logger
+│   ├── styles/
+│   │   ├── theme.css     # CSS Custom Properties
+│   │   └── main.css      # Global resets
+│   └── main.ts           # Frontend entry
+├── data/                 # Static IGDB mappings
+├── build.ts              # Bun bundler script
+├── dev.ts                # Dev orchestrator
+└── index.html            # App shell
 ```
 
 ## Getting Started
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) (v1.0.0 or later)
+- [Bun](https://bun.sh)
 
 ### Installation
 
-1.  **Clone the repository:**
+```bash
+bun install
+```
 
-    ```bash
-    git clone https://github.com/your-username/wahuu.games.git
-    cd wahuu.games
-    ```
+Create a `.env` file:
 
-2.  **Install dependencies:**
+```env
+TWITCH_CLIENT_ID="your_client_id"
+TWITCH_CLIENT_SECRET="your_client_secret"
+```
 
-    ```bash
-    bun install
-    ```
-
-3.  **Configure Environment Variables:**
-    Create a `.env` file in the root directory and add your Twitch/IGDB credentials:
-    ```env
-    TWITCH_CLIENT_ID="your_client_id"
-    TWITCH_CLIENT_SECRET="your_client_secret"
-    ```
-    _Note: You can obtain these from the [Twitch Developer Console](https://dev.twitch.tv/console)._
+_Obtain credentials from the [Twitch Developer Console](https://dev.twitch.tv/console)._
 
 ### Development
-
-To start the development server (runs backend and frontend watcher in parallel):
 
 ```bash
 bun dev
 ```
 
-- **App & API:** `http://localhost:3000`
-
-The development server uses a custom `dev.ts` orchestrator that:
-1. Watches `src/server` and restarts the backend API.
-2. Watches `src/` (excluding server) and rebuilds the frontend assets using `build.ts --watch`.
+Runs the API and frontend watcher in parallel at `http://localhost:3000`.
 
 ### Build
-
-To create a production build:
 
 ```bash
 bun run build
 ```
 
-This generates the static frontend assets (minified and hashed) in the `dist/` directory.
+Outputs minified assets to `dist/`.
 
 ### Code Quality
 
-The project uses [Biome](https://biomejs.dev) for formatting and linting, and TypeScript for static analysis.
+```bash
+bun run check      # Format & lint (auto-fix)
+bun run check:ci   # CI read-only check
+bun run typecheck  # TypeScript check
+```
 
-- **Format & Lint:** `bun run check` (auto-fixes issues)
-- **CI Check:** `bun run check:ci` (read-only)
-- **Type Check:** `bun run typecheck`
+## Architecture
 
-## Architecture Highlights
+### Backend
 
-### Backend (ElysiaJS)
-
-The backend acts as a secure proxy to the IGDB API. It handles authentication (Twitch OAuth), data fetching, transformation, and caching.
-
-- **Static Serving:** Serves the compiled frontend from `dist/` using `@elysiajs/static`.
-- **Pagination:** Automatically handles IGDB's 500-item limit to fetch complete datasets.
-- **Cron Jobs:** Updates the game cache in the background to prevent user latency.
-- **Logging:** In-memory logger tracks API health and update status, accessible via `/api/logs`.
-
-#### Caching Strategy
-
-- In-memory cache stores game data, updated every 2 hours via a background cron job.
-- Cache includes separate entries for "fresh" (recently released) and "hyped" (upcoming/high‑scoring) games.
-- The cache is served directly to API clients, ensuring sub‑millisecond response times.
-
-#### Authentication
-
-- Uses Twitch OAuth 2.0 client‑credentials flow to obtain a bearer token for IGDB API requests.
-- Token is automatically refreshed before expiration.
-
-### Frontend (Lit)
-
-The frontend is a Single Page Application (SPA) built with Lit.
-
-- **Components:** Encapsulated logic and styles using Shadow DOM.
-- **State Management:** Reactive properties drive UI updates.
-- **Styling:** Components use `static styles` with standard CSS, consuming variables defined in `src/styles/theme.css`.
-
-#### Component Breakdown
-
-- `app‑main` (`src/components/app.ts`): Root component that orchestrates the UI and fetches data from the backend.
-- `grid‑main` (`src/components/grid.ts`): Responsive grid layout that displays game cards.
-- `card‑game` (`src/components/card.ts`): Individual game card with cover image, title, release date, and PopScore.
-- `app‑spinner` (`src/components/spinner.ts`): Loading spinner displayed while data is being fetched.
-- `app‑error` (`src/components/error.ts`): Error boundary component that shows a fallback UI when something goes wrong.
-- `app‑footer` (`src/components/footer.ts`): Static footer with project links.
-- `app‑layout` (`src/components/layout.ts`): Basic layout wrapper for consistent spacing.
-
-#### Styling
-
-- Global CSS variables are defined in `src/styles/theme.css`.
-- Each component uses Shadow DOM with `static styles = css…` blocks.
-- No CSS frameworks; all styles are plain CSS with custom properties.
-
-#### State Management
-
-- Reactive properties drive UI updates.
-- Data is fetched via the Eden Treaty client (`edenTreaty`) from the backend, providing full type safety.
+- **IGDB Proxy:** Authenticates via Twitch OAuth, fetches release dates and game data with pagination.
+- **Caching:** In-memory cache updated every 2 hours. Serves cached data instantly.
+- **Endpoints:**
+  - `GET /` & static assets — SPA shell
+  - `GET /api/games` — Cached game list
+  - `GET /api/logs` — In-memory logs
+  - `GET /health` — Health check
 
 ### PopScore Algorithm
 
-The "PopScore" is calculated by normalizing multiple metrics (IGDB visits, "Want to Play" counts, Steam players, etc.) against the 90th percentile of the dataset. This ensures a balanced score that highlights truly popular games across different metrics.
+1. Metrics are normalized against the 90th percentile of the dataset.
+2. Normalized values are clipped to [0, 1.25].
+3. Weighted sum is applied; weights differ for upcoming vs. released games.
+4. Final score is clamped to [0, 1].
 
-#### Input Metrics
+**Upcoming weights:** wishlists, hypes, follows, want-to-play, visits, established series, Steam metrics.
+**Released weights:** Steam players, Steam reviews, top sellers, playing, visits, rating count, follows, want-to-play.
 
-- `total_rating_count` (IGDB review count)
-- `total_rating` (IGDB average rating)
-- `hypes` (IGDB hype count)
-- `follows` (IGDB follower count)
-- `wishlists` (Steam wishlist count, estimated)
-- `plays` (Steam player count, estimated)
-- `visits` (IGDB page visits)
+### Frontend
 
-#### Calculation Steps
-
-1. Each metric is normalized against the 90th percentile of the current dataset.
-2. Normalized values are clipped to the range [0, 1].
-3. A weighted sum is applied (weights are defined in `src/server/constants.ts`).
-4. The result is scaled linearly to produce a final score between 0 and 100.
-
-#### Weighting for Released vs. Upcoming Games
-
-- Released games weigh `total_rating` and `total_rating_count` more heavily.
-- Upcoming games weigh `hypes`, `follows`, and `wishlists` more heavily.
+- **SPA** built with Lit Web Components.
+- **State:** Reactive properties drive updates. Data fetched via `edenTreaty`.
+- **Styling:** Each component uses Shadow DOM with plain CSS consuming theme variables.
+- **Responsive:** 1-column mobile, 3-column tablet, 4-column desktop, 6-column wide.

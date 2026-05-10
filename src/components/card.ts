@@ -434,7 +434,7 @@ export class Card extends LitElement {
 
     return html`
       <div class="platform-badges ${placement}" title=${title}>
-        ${platforms.map((platform) => html` <span class="platform-badge">${platform.abbreviation || platform.name}</span> `)}
+        ${platforms.map((platform) => html` <span class="platform-badge" title="${platform.name}">${platform.abbreviation || platform.name}</span> `)}
       </div>
     `;
   }
