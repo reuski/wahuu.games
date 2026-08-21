@@ -10,7 +10,7 @@ import {
   PREFERRED_RELEASE_REGION_IDS,
   RELEASE_STATUS_BETA,
   RELEASE_STATUS_EARLY_ACCESS,
-  RELEASE_STATUS_RELEASED,
+  RELEASE_STATUS_FULL,
   VISIBLE_RELEASE_STATUS_IDS,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
@@ -221,7 +221,7 @@ export function getGameStatusInfo(status?: number | null): GameStatusInfo | null
 }
 
 export function resolveGameStatus(gameStatus?: number | null, releaseStatus?: number): number | undefined {
-  if (releaseStatus === RELEASE_STATUS_RELEASED) return undefined;
+  if (releaseStatus === RELEASE_STATUS_FULL) return undefined;
   if (gameStatus != null && gameStatus !== GAME_STATUS_RELEASED) return gameStatus;
 
   if (releaseStatus === RELEASE_STATUS_EARLY_ACCESS) return GAME_STATUS_EARLY_ACCESS;

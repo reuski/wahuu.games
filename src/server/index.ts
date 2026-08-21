@@ -23,7 +23,7 @@ import {
   PERCENTILE_90,
   POPULARITY_TYPE_MAP,
   RECENT_GAMES_DAYS_AGO,
-  RELEASE_STATUS_RELEASED,
+  RELEASE_STATUS_FULL,
   RELEASED_WEIGHTS,
   SCORE_CAP,
   STATUS_SCORE_MULTIPLIERS,
@@ -136,7 +136,7 @@ function buildReleaseDatesQuery(platformId: number, startDate: number, endDate: 
   return `
     fields ${IGDB_RELEASE_DATE_FIELDS.join(", ")};
     where
-      status = ${RELEASE_STATUS_RELEASED} &
+      status = ${RELEASE_STATUS_FULL} &
       platform = ${platformId} &
       date >= ${startDate} &
       date <= ${endDate};
@@ -469,7 +469,7 @@ function createCalendarCandidate(game: IGDBGame, startDate: number, endDate: num
   if (!hasCalendarMedia(game) || !hasUsefulCalendarGenre(game) || !hasAllowedGameStatus(game)) return null;
 
   const releaseInfo = findReleaseInfo(game.release_dates, { startDate, endDate });
-  if (releaseInfo.status !== RELEASE_STATUS_RELEASED || releaseInfo.date == null) return null;
+  if (releaseInfo.status !== RELEASE_STATUS_FULL || releaseInfo.date == null) return null;
 
   game.calendarRelease = releaseInfo;
   return { game, releaseDate: releaseInfo.date };
