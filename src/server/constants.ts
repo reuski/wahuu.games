@@ -76,14 +76,17 @@ export const PLATFORM_GROUPS = [
 
 export const RELEASE_STATUS_BETA = 2;
 export const RELEASE_STATUS_EARLY_ACCESS = 3;
-export const RELEASE_STATUS_FULL = 6;
+// release_dates.status is a reference ID into the release_date_statuses endpoint:
+// 0 = released (full release), 1 = alpha, 2 = beta, 3 = early_access,
+// 4 = offline, 5 = cancelled, 6 = rumored.
+export const RELEASE_STATUS_RELEASED = 0;
 
 export const REGION_EUROPE = 1;
 export const REGION_NORTH_AMERICA = 2;
 export const REGION_WORLDWIDE = 8;
 
 export const PREFERRED_RELEASE_REGION_IDS = [REGION_WORLDWIDE, REGION_EUROPE, REGION_NORTH_AMERICA];
-export const VISIBLE_RELEASE_STATUS_IDS = [RELEASE_STATUS_FULL];
+export const VISIBLE_RELEASE_STATUS_IDS = [RELEASE_STATUS_RELEASED];
 
 export const WEBSITE_TYPE_OFFICIAL = 1;
 export const WEBSITE_TYPE_STEAM = 13;
@@ -123,6 +126,10 @@ export const POPULARITY_TYPE_MAP = {
   10: "mostWishlistedUpcoming",
 } as const;
 
+// PopScore normalizes each metric with log1p(raw) / log1p(p90) against the 90th
+// percentile of non-zero values in the current window, clips to SCORE_CAP, sums the
+// weighted values (weights total 1) and clamps to MAX_POP_SCORE. Upcoming weights favor
+// anticipation signals; released weights favor activity (players, reviews).
 export const UPCOMING_WEIGHTS: Record<string, number> = {
   mostWishlistedUpcoming: 0.3,
   hypes: 0.22,

@@ -7,15 +7,10 @@ import {
   PLATFORM_CONSOLE,
   PLATFORM_GROUPS,
   PLATFORM_PC,
-  PLATFORM_PLAYSTATION_4,
-  PLATFORM_PLAYSTATION_5,
-  PLATFORM_SWITCH,
-  PLATFORM_XBOX_ONE,
-  PLATFORM_XBOX_SERIES,
   PREFERRED_RELEASE_REGION_IDS,
   RELEASE_STATUS_BETA,
   RELEASE_STATUS_EARLY_ACCESS,
-  RELEASE_STATUS_FULL,
+  RELEASE_STATUS_RELEASED,
   VISIBLE_RELEASE_STATUS_IDS,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
@@ -131,11 +126,13 @@ export function findReleaseInfo(
   );
   const qualifying = preferredRegionalReleases.length ? preferredRegionalReleases : fullReleases;
   const desktopReleases = qualifying.filter((release) => DESKTOP_PLATFORM_IDS.includes(release.platform));
-  const preferredPlatformReleases = desktopReleases.length ? desktopReleases : qualifying;
+
+  // PC-first calendar: a game without a desktop release is console-only and excluded.
+  if (!desktopReleases.length) return {};
 
   const now = getStartOfDay();
-  const upcoming = preferredPlatformReleases.filter((release) => release.date >= now).sort((a, b) => a.date - b.date);
-  const selectedRelease = upcoming[0] ?? preferredPlatformReleases.sort((a, b) => b.date - a.date)[0];
+  const upcoming = desktopReleases.filter((release) => release.date >= now).sort((a, b) => a.date - b.date);
+  const selectedRelease = upcoming[0] ?? desktopReleases.sort((a, b) => b.date - a.date)[0];
 
   return selectedRelease ? buildReleaseInfo(selectedRelease, qualifying) : {};
 }
@@ -153,11 +150,6 @@ function getPlatformGroupIds(platformIds: number[]): number[] {
   ];
 }
 
-function getGamePlatformIds(game: IGDBGame): number[] {
-  const platformIds = game.platforms?.map((platform) => platform.id) || [];
-  return platformIds.length ? platformIds : getUniquePlatformIds(game.release_dates || []);
-}
-
 function getConsoleGroupIds(groupIds: number[]): number[] {
   return groupIds.filter((id) => id !== PLATFORM_PC);
 }
@@ -172,31 +164,7 @@ function getConsoleTitle(consoleGroupIds: number[]): string {
     .join(", ");
 }
 
-function createExclusiveConsoleBadge(platformIds: number[], consoleGroupId: number): Game["platforms"][number] {
-  if (consoleGroupId === PLATFORM_PLAYSTATION_5) {
-    if (platformIds.includes(PLATFORM_PLAYSTATION_5) && !platformIds.includes(PLATFORM_PLAYSTATION_4)) {
-      return createPlatformBadge(PLATFORM_PLAYSTATION_5, "PlayStation 5", "PS5");
-    }
-    if (platformIds.includes(PLATFORM_PLAYSTATION_4) && !platformIds.includes(PLATFORM_PLAYSTATION_5)) {
-      return createPlatformBadge(PLATFORM_PLAYSTATION_4, "PlayStation 4", "PS4");
-    }
-    return createPlatformBadge(PLATFORM_PLAYSTATION_5, "PlayStation", "PS");
-  }
-
-  if (consoleGroupId === PLATFORM_XBOX_SERIES) {
-    if (platformIds.includes(PLATFORM_XBOX_SERIES) && !platformIds.includes(PLATFORM_XBOX_ONE)) {
-      return createPlatformBadge(PLATFORM_XBOX_SERIES, "Xbox Series X|S", "XSX");
-    }
-    if (platformIds.includes(PLATFORM_XBOX_ONE) && !platformIds.includes(PLATFORM_XBOX_SERIES)) {
-      return createPlatformBadge(PLATFORM_XBOX_ONE, "Xbox One", "XONE");
-    }
-    return createPlatformBadge(PLATFORM_XBOX_SERIES, "Xbox", "Xbox");
-  }
-
-  return createPlatformBadge(PLATFORM_SWITCH, "Nintendo Switch", "Switch");
-}
-
-export function selectReleasePlatforms(game: IGDBGame, releaseInfo: ReleaseInfo): Game["platforms"] {
+export function selectReleasePlatforms(releaseInfo: ReleaseInfo): Game["platforms"] {
   const releasePlatformIds = releaseInfo.platformIds || [];
   const releaseGroupIds = getPlatformGroupIds(releasePlatformIds);
   const badges: Game["platforms"] = [];
@@ -206,14 +174,7 @@ export function selectReleasePlatforms(game: IGDBGame, releaseInfo: ReleaseInfo)
   }
 
   const consoleGroupIds = getConsoleGroupIds(releaseGroupIds);
-  if (!consoleGroupIds.length) return badges;
-
-  const gameGroupIds = getPlatformGroupIds(getGamePlatformIds(game));
-  const isConsoleExclusive = !gameGroupIds.includes(PLATFORM_PC) && getConsoleGroupIds(gameGroupIds).length === 1;
-
-  if (isConsoleExclusive && consoleGroupIds.length === 1) {
-    badges.push(createExclusiveConsoleBadge(releasePlatformIds, consoleGroupIds[0] || PLATFORM_CONSOLE));
-  } else {
+  if (consoleGroupIds.length) {
     badges.push(createPlatformBadge(PLATFORM_CONSOLE, getConsoleTitle(consoleGroupIds), "Console"));
   }
 
@@ -260,7 +221,7 @@ export function getGameStatusInfo(status?: number | null): GameStatusInfo | null
 }
 
 export function resolveGameStatus(gameStatus?: number | null, releaseStatus?: number): number | undefined {
-  if (releaseStatus === RELEASE_STATUS_FULL) return undefined;
+  if (releaseStatus === RELEASE_STATUS_RELEASED) return undefined;
   if (gameStatus != null && gameStatus !== GAME_STATUS_RELEASED) return gameStatus;
 
   if (releaseStatus === RELEASE_STATUS_EARLY_ACCESS) return GAME_STATUS_EARLY_ACCESS;
@@ -279,7 +240,7 @@ export function transformGameData(game: IGDBGame, isHyped: boolean = false): Gam
     coverUrl: generateCoverUrl(game),
     screenshotUrl: generateScreenshotUrl(game.screenshots),
     releaseDate: releaseDate ?? 0,
-    platforms: selectReleasePlatforms(game, releaseInfo),
+    platforms: selectReleasePlatforms(releaseInfo),
     genre: game.genres || [],
     gameModes: game.game_modes || [],
     perspectives: game.player_perspectives || [],
@@ -288,7 +249,7 @@ export function transformGameData(game: IGDBGame, isHyped: boolean = false): Gam
 
   if (game.summary != null) result.summary = game.summary;
   if (game.hypes != null) result.hypes = game.hypes;
-  if (game.popScore != null) result.popScore = game.popScore;
+  if (isHyped && game.popScore != null) result.popScore = game.popScore;
 
   const link = selectGameLink(game.websites || []);
   if (link != null) result.link = link;

@@ -13,7 +13,7 @@ import {
   REGION_WORLDWIDE,
   RELEASE_STATUS_BETA,
   RELEASE_STATUS_EARLY_ACCESS,
-  RELEASE_STATUS_FULL,
+  RELEASE_STATUS_RELEASED,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
 } from "./constants";
@@ -121,12 +121,12 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: 1234567890,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       expect(findReleaseInfo(releaseDates)).toEqual({
         date: 1234567890,
-        status: RELEASE_STATUS_FULL,
+        status: RELEASE_STATUS_RELEASED,
         platformIds: [PLATFORM_PC],
       });
     });
@@ -137,12 +137,12 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_EUROPE,
           date: 1234567890,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       expect(findReleaseInfo(releaseDates)).toEqual({
         date: 1234567890,
-        status: RELEASE_STATUS_FULL,
+        status: RELEASE_STATUS_RELEASED,
         platformIds: [PLATFORM_PC],
       });
     });
@@ -153,30 +153,26 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_NORTH_AMERICA,
           date: 1234567890,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       expect(findReleaseInfo(releaseDates)).toEqual({
         date: 1234567890,
-        status: RELEASE_STATUS_FULL,
+        status: RELEASE_STATUS_RELEASED,
         platformIds: [PLATFORM_PC],
       });
     });
 
-    it("accepts non-PC releases", () => {
+    it("excludes console-only releases", () => {
       const releaseDates = [
         {
           platform: PLATFORM_PLAYSTATION_5,
           release_region: REGION_WORLDWIDE,
           date: 1234567890,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
-      expect(findReleaseInfo(releaseDates)).toEqual({
-        date: 1234567890,
-        status: RELEASE_STATUS_FULL,
-        platformIds: [PLATFORM_PLAYSTATION_5],
-      });
+      expect(findReleaseInfo(releaseDates)).toEqual({});
     });
 
     it("groups same-date platform releases", () => {
@@ -185,18 +181,18 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: 1234567890,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
         {
           platform: PLATFORM_PLAYSTATION_5,
           release_region: REGION_WORLDWIDE,
           date: 1234567890,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       expect(findReleaseInfo(releaseDates)).toEqual({
         date: 1234567890,
-        status: RELEASE_STATUS_FULL,
+        status: RELEASE_STATUS_RELEASED,
         platformIds: [PLATFORM_PC, PLATFORM_PLAYSTATION_5],
       });
     });
@@ -210,18 +206,18 @@ describe("utils", () => {
           platform: PLATFORM_PLAYSTATION_5,
           release_region: REGION_WORLDWIDE,
           date: consoleDate,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
         {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: pcDate,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       expect(findReleaseInfo(releaseDates)).toEqual({
         date: pcDate,
-        status: RELEASE_STATUS_FULL,
+        status: RELEASE_STATUS_RELEASED,
         platformIds: [PLATFORM_PC],
       });
     });
@@ -253,13 +249,13 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: past,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
         {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: future,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       const result = findReleaseInfo(releaseDates);
@@ -276,13 +272,13 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: past1,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
         {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: past2,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       const result = findReleaseInfo(releaseDates);
@@ -298,13 +294,13 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: windowRelease,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
         {
           platform: PLATFORM_PLAYSTATION_5,
           release_region: REGION_WORLDWIDE,
           date: laterRelease,
-          status: RELEASE_STATUS_FULL,
+          status: RELEASE_STATUS_RELEASED,
         },
       ];
       const result = findReleaseInfo(releaseDates, {
@@ -313,7 +309,7 @@ describe("utils", () => {
       });
       expect(result).toEqual({
         date: windowRelease,
-        status: RELEASE_STATUS_FULL,
+        status: RELEASE_STATUS_RELEASED,
         platformIds: [PLATFORM_PC],
       });
     });
@@ -329,7 +325,7 @@ describe("utils", () => {
             platform: PLATFORM_PC,
             release_region: REGION_WORLDWIDE,
             date: Math.floor(Date.now() / 1000) + 86400,
-            status: RELEASE_STATUS_FULL,
+            status: RELEASE_STATUS_RELEASED,
           },
         ],
       };
@@ -345,11 +341,27 @@ describe("utils", () => {
             platform: PLATFORM_PC,
             release_region: REGION_WORLDWIDE,
             date: Math.floor(Date.now() / 1000) - 86400,
-            status: RELEASE_STATUS_FULL,
+            status: RELEASE_STATUS_RELEASED,
           },
         ],
       };
       expect(isUpcoming(game)).toBe(false);
+    });
+
+    it("keeps today's releases upcoming for the full day", () => {
+      const game: IGDBGame = {
+        id: 1,
+        name: "Today Game",
+        release_dates: [
+          {
+            platform: PLATFORM_PC,
+            release_region: REGION_WORLDWIDE,
+            date: getStartOfDay(),
+            status: RELEASE_STATUS_RELEASED,
+          },
+        ],
+      };
+      expect(isUpcoming(game)).toBe(true);
     });
   });
 
@@ -417,7 +429,7 @@ describe("utils", () => {
 
   describe("resolveGameStatus", () => {
     it("does not surface prerelease game status for full releases", () => {
-      expect(resolveGameStatus(GAME_STATUS_BETA, RELEASE_STATUS_FULL)).toBeUndefined();
+      expect(resolveGameStatus(GAME_STATUS_BETA, RELEASE_STATUS_RELEASED)).toBeUndefined();
     });
 
     it("returns early‑access from release status", () => {
@@ -429,7 +441,7 @@ describe("utils", () => {
     });
 
     it("returns undefined otherwise", () => {
-      expect(resolveGameStatus(GAME_STATUS_RELEASED, RELEASE_STATUS_FULL)).toBeUndefined();
+      expect(resolveGameStatus(GAME_STATUS_RELEASED, RELEASE_STATUS_RELEASED)).toBeUndefined();
     });
   });
 
@@ -446,7 +458,7 @@ describe("utils", () => {
             platform: PLATFORM_PC,
             release_region: REGION_WORLDWIDE,
             date: 1234567890,
-            status: RELEASE_STATUS_FULL,
+            status: RELEASE_STATUS_RELEASED,
           },
         ],
         summary: "A test game",
@@ -488,10 +500,31 @@ describe("utils", () => {
       expect(result.popScore).toBe(75);
     });
 
-    it("uses a specific platform badge for console exclusives", () => {
+    it("only exposes popScore for hyped games", () => {
+      const game: IGDBGame = {
+        id: 123,
+        name: "Unhyped Game",
+        cover: { url: "//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg" },
+        release_dates: [
+          {
+            platform: PLATFORM_PC,
+            release_region: REGION_WORLDWIDE,
+            date: 1234567890,
+            status: RELEASE_STATUS_RELEASED,
+          },
+        ],
+        popScore: 42,
+      };
+
+      const result = transformGameData(game);
+      expect(result.popScore).toBeUndefined();
+      expect(result.isHyped).toBe(false);
+    });
+
+    it("yields no platform badges for console-only games", () => {
       const game: IGDBGame = {
         id: 456,
-        name: "Exclusive Game",
+        name: "Console Exclusive Game",
         cover: { url: "//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg" },
         platforms: [{ id: PLATFORM_PLAYSTATION_5, name: "PlayStation 5", abbreviation: "PS5" }],
         release_dates: [
@@ -499,13 +532,13 @@ describe("utils", () => {
             platform: PLATFORM_PLAYSTATION_5,
             release_region: REGION_WORLDWIDE,
             date: 1234567890,
-            status: RELEASE_STATUS_FULL,
+            status: RELEASE_STATUS_RELEASED,
           },
         ],
       };
 
       const result = transformGameData(game);
-      expect(result.platforms).toEqual([{ id: PLATFORM_PLAYSTATION_5, name: "PlayStation 5", abbreviation: "PS5" }]);
+      expect(result.platforms).toEqual([]);
     });
 
     it("uses consolidated platform badges for multi-platform releases", () => {
@@ -523,19 +556,19 @@ describe("utils", () => {
             platform: PLATFORM_PC,
             release_region: REGION_WORLDWIDE,
             date: 1234567890,
-            status: RELEASE_STATUS_FULL,
+            status: RELEASE_STATUS_RELEASED,
           },
           {
             platform: PLATFORM_PLAYSTATION_5,
             release_region: REGION_WORLDWIDE,
             date: 1234567890,
-            status: RELEASE_STATUS_FULL,
+            status: RELEASE_STATUS_RELEASED,
           },
           {
             platform: PLATFORM_XBOX_SERIES,
             release_region: REGION_WORLDWIDE,
             date: 1234567890,
-            status: RELEASE_STATUS_FULL,
+            status: RELEASE_STATUS_RELEASED,
           },
         ],
       };
