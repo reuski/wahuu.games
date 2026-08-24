@@ -26,7 +26,6 @@ import {
   RELEASE_STATUS_FULL,
   RELEASED_WEIGHTS,
   SCORE_CAP,
-  STATUS_SCORE_MULTIPLIERS,
   UPCOMING_GAMES_DAYS_AHEAD,
   UPCOMING_WEIGHTS,
 } from "./constants";
@@ -38,7 +37,6 @@ import {
   getEndOfMonth,
   getStartOfDay,
   isUpcoming,
-  resolveGameStatus,
   sleep,
   transformGameData,
 } from "./utils";
@@ -378,11 +376,7 @@ function calculateGameScore(
     rawScore += normalized * weight;
   }
 
-  const { status: releaseStatus } = game.calendarRelease ?? findReleaseInfo(game.release_dates);
-  const gameStatus = resolveGameStatus(game.game_status, releaseStatus);
-  const multiplier = (gameStatus != null && STATUS_SCORE_MULTIPLIERS[gameStatus]) || 1;
-
-  return Math.min(rawScore * multiplier, MAX_POP_SCORE);
+  return Math.min(rawScore, MAX_POP_SCORE);
 }
 
 async function attachPopularity(games: IGDBGame[], token: string): Promise<void> {
@@ -514,7 +508,6 @@ function categorizeGames(games: IGDBGame[]): Game[] {
     })
     .sort((a, b) => a.releaseDate - b.releaseDate);
 
-  // Curation order: anticipated first (hyped, then the rest), recent hot releases last.
   return [
     ...hypedUpcoming.map(({ game }) => transformGameData(game, true)),
     ...otherUpcoming.map(({ game }) => transformGameData(game, false)),

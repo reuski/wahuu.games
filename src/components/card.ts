@@ -1,7 +1,7 @@
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { Game } from "../server/types";
-import { getGameStatusInfo, getRelativeTime } from "../server/utils";
+import { getRelativeTime } from "../server/utils";
 
 @customElement("card-main")
 export class Card extends LitElement {
@@ -331,7 +331,6 @@ export class Card extends LitElement {
     }
 
     .platform-badge,
-    .status-badge,
     .popscore-badge {
       box-sizing: border-box;
       min-height: var(--card-badge-height);
@@ -342,8 +341,7 @@ export class Card extends LitElement {
       line-height: 1;
     }
 
-    .platform-badge,
-    .status-badge {
+    .platform-badge {
       display: inline-flex;
       align-items: center;
       border-radius: var(--radius-sm);
@@ -355,28 +353,6 @@ export class Card extends LitElement {
     .platform-badge {
       background-color: var(--color-surface-1);
       color: var(--color-text-2);
-    }
-
-    .status-badge {
-      position: absolute;
-      top: var(--card-inset);
-      left: var(--card-inset);
-      z-index: 10;
-    }
-
-    .status-badge.alpha {
-      background-color: var(--color-accent);
-      color: var(--color-surface-1);
-    }
-
-    .status-badge.beta {
-      background-color: var(--color-info);
-      color: var(--color-text-1);
-    }
-
-    .status-badge.early-access {
-      background-color: var(--color-warning);
-      color: var(--color-surface-1);
     }
 
     .popscore-badge {
@@ -439,13 +415,6 @@ export class Card extends LitElement {
     `;
   }
 
-  private getGameStatusBadge() {
-    const statusInfo = getGameStatusInfo(this.game?.gameStatus);
-    if (!statusInfo) return null;
-
-    return html` <div class="status-badge ${statusInfo.className}">${statusInfo.text}</div> `;
-  }
-
   private getPopScoreBadge() {
     if (this.game?.popScore === undefined) {
       return null;
@@ -492,7 +461,7 @@ export class Card extends LitElement {
       <div class="image-container">
         <img src="${coverImage}" alt="${name}" class="card-image cover" loading="lazy" />
         <img src="${screenshotImage}" alt="${name}" class="card-image screenshot" loading="lazy" />
-        ${this.getGameStatusBadge()} ${this.getPopScoreBadge()}
+        ${this.getPopScoreBadge()}
         ${
           summary
             ? html`

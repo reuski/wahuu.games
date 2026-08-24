@@ -74,10 +74,6 @@ export const PLATFORM_GROUPS = [
   { id: PLATFORM_SWITCH, ids: SWITCH_PLATFORM_IDS, name: "Nintendo Switch", abbreviation: "Switch", kind: "console" },
 ] as const;
 
-export const RELEASE_STATUS_BETA = 2;
-export const RELEASE_STATUS_EARLY_ACCESS = 3;
-// release_dates.status is a reference ID into the release_date_statuses endpoint:
-// 1 = alpha, 2 = beta, 3 = early_access, 4 = offline, 5 = cancelled, 6 = full release.
 export const RELEASE_STATUS_FULL = 6;
 
 export const REGION_EUROPE = 1;
@@ -92,10 +88,6 @@ export const WEBSITE_TYPE_STEAM = 13;
 
 export const GAME_TYPE_MAIN_GAME = 0;
 
-export const GAME_STATUS_RELEASED = 0;
-export const GAME_STATUS_ALPHA = 2;
-export const GAME_STATUS_BETA = 3;
-export const GAME_STATUS_EARLY_ACCESS = 4;
 export const GAME_STATUS_OFFLINE = 5;
 export const GAME_STATUS_CANCELLED = 6;
 export const GAME_STATUS_DELISTED = 8;
@@ -125,10 +117,6 @@ export const POPULARITY_TYPE_MAP = {
   10: "mostWishlistedUpcoming",
 } as const;
 
-// PopScore normalizes each metric with log1p(raw) / log1p(p90) against the 90th
-// percentile of non-zero values in the current window, clips to SCORE_CAP, sums the
-// weighted values (weights total 1) and clamps to MAX_POP_SCORE. Upcoming weights favor
-// anticipation signals; released weights favor activity (players, reviews).
 export const UPCOMING_WEIGHTS: Record<string, number> = {
   mostWishlistedUpcoming: 0.3,
   hypes: 0.22,
@@ -149,19 +137,4 @@ export const RELEASED_WEIGHTS: Record<string, number> = {
   ratingCount: 0.08,
   follows: 0.05,
   wantToPlay: 0.03,
-};
-
-export const STATUS_SCORE_MULTIPLIERS: Record<number, number> = {
-  [GAME_STATUS_ALPHA]: 0.4,
-  [GAME_STATUS_BETA]: 0.5,
-  [GAME_STATUS_EARLY_ACCESS]: 0.7,
-};
-
-export const GAME_STATUS_MAP: Record<number, { text: string; className: string }> = {
-  [GAME_STATUS_ALPHA]: { text: "Alpha", className: "alpha" },
-  [GAME_STATUS_BETA]: { text: "Beta", className: "beta" },
-  [GAME_STATUS_EARLY_ACCESS]: {
-    text: "Early Access",
-    className: "early-access",
-  },
 };

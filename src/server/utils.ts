@@ -1,21 +1,14 @@
 import {
   DESKTOP_PLATFORM_IDS,
-  GAME_STATUS_BETA,
-  GAME_STATUS_EARLY_ACCESS,
-  GAME_STATUS_MAP,
-  GAME_STATUS_RELEASED,
   PLATFORM_CONSOLE,
   PLATFORM_GROUPS,
   PLATFORM_PC,
   PREFERRED_RELEASE_REGION_IDS,
-  RELEASE_STATUS_BETA,
-  RELEASE_STATUS_EARLY_ACCESS,
-  RELEASE_STATUS_FULL,
   VISIBLE_RELEASE_STATUS_IDS,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
 } from "./constants";
-import type { Game, GameStatusInfo, IGDBGame, RelativeTimeResult, ReleaseInfo } from "./types";
+import type { Game, IGDBGame, RelativeTimeResult, ReleaseInfo } from "./types";
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -26,10 +19,6 @@ export function getStartOfDay(offsetDays = 0): number {
   date.setUTCDate(date.getUTCDate() + offsetDays);
   date.setUTCHours(0, 0, 0, 0);
   return Math.floor(date.getTime() / 1000);
-}
-
-export function getDateFromNow(days: number): number {
-  return Math.floor((Date.now() + days * 24 * 60 * 60 * 1000) / 1000);
 }
 
 export function getEndOfDay(offsetDays = 0): number {
@@ -127,7 +116,6 @@ export function findReleaseInfo(
   const qualifying = preferredRegionalReleases.length ? preferredRegionalReleases : fullReleases;
   const desktopReleases = qualifying.filter((release) => DESKTOP_PLATFORM_IDS.includes(release.platform));
 
-  // PC-first calendar: a game without a desktop release is console-only and excluded.
   if (!desktopReleases.length) return {};
 
   const now = getStartOfDay();
@@ -215,24 +203,9 @@ export function generateScreenshotUrl(screenshots?: { url: string }[]): string |
   return null;
 }
 
-export function getGameStatusInfo(status?: number | null): GameStatusInfo | null {
-  if (status === undefined || status === null || status === GAME_STATUS_RELEASED) return null;
-  return GAME_STATUS_MAP[status] || null;
-}
-
-export function resolveGameStatus(gameStatus?: number | null, releaseStatus?: number): number | undefined {
-  if (releaseStatus === RELEASE_STATUS_FULL) return undefined;
-  if (gameStatus != null && gameStatus !== GAME_STATUS_RELEASED) return gameStatus;
-
-  if (releaseStatus === RELEASE_STATUS_EARLY_ACCESS) return GAME_STATUS_EARLY_ACCESS;
-  if (releaseStatus === RELEASE_STATUS_BETA) return GAME_STATUS_BETA;
-
-  return undefined;
-}
-
 export function transformGameData(game: IGDBGame, isHyped: boolean = false): Game {
   const releaseInfo = game.calendarRelease ?? findReleaseInfo(game.release_dates);
-  const { date: releaseDate, status: releaseStatus } = releaseInfo;
+  const releaseDate = releaseInfo.date;
 
   const result: Game = {
     id: game.id,
@@ -249,13 +222,10 @@ export function transformGameData(game: IGDBGame, isHyped: boolean = false): Gam
 
   if (game.summary != null) result.summary = game.summary;
   if (game.hypes != null) result.hypes = game.hypes;
-  if (isHyped && game.popScore != null) result.popScore = game.popScore;
+  if (game.popScore != null) result.popScore = game.popScore;
 
   const link = selectGameLink(game.websites || []);
   if (link != null) result.link = link;
-
-  const gameStatus = resolveGameStatus(game.game_status, releaseStatus);
-  if (gameStatus != null) result.gameStatus = gameStatus;
 
   return result;
 }

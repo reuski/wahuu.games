@@ -1,11 +1,6 @@
 import type { Static } from "@sinclair/typebox";
 import { t } from "elysia";
 
-export interface GameStatusInfo {
-  text: string;
-  className: string;
-}
-
 export interface ReleaseInfo {
   date?: number;
   status?: number;
@@ -32,7 +27,6 @@ export const GameSchema = t.Object({
   link: t.Optional(t.String()),
   hypes: t.Optional(t.Number()),
   isHyped: t.Optional(t.Boolean()),
-  gameStatus: t.Optional(t.Number()),
   popScore: t.Optional(t.Number()),
 });
 
@@ -42,7 +36,6 @@ export const GamesResponseSchema = t.Object({
 });
 
 export type Game = Static<typeof GameSchema>;
-export type GamesResponse = Static<typeof GamesResponseSchema>;
 
 export interface IGDBGame {
   id: number;

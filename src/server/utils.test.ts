@@ -1,9 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import {
-  GAME_STATUS_BETA,
-  GAME_STATUS_EARLY_ACCESS,
-  GAME_STATUS_MAP,
-  GAME_STATUS_RELEASED,
   PLATFORM_CONSOLE,
   PLATFORM_PC,
   PLATFORM_PLAYSTATION_5,
@@ -11,8 +7,6 @@ import {
   REGION_EUROPE,
   REGION_NORTH_AMERICA,
   REGION_WORLDWIDE,
-  RELEASE_STATUS_BETA,
-  RELEASE_STATUS_EARLY_ACCESS,
   RELEASE_STATUS_FULL,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
@@ -21,13 +15,10 @@ import type { IGDBGame } from "./types";
 import {
   findReleaseInfo,
   generateCoverUrl,
-  getDateFromNow,
   getEndOfDay,
-  getGameStatusInfo,
   getRelativeTime,
   getStartOfDay,
   isUpcoming,
-  resolveGameStatus,
   selectGameLink,
   sleep,
   transformGameData,
@@ -57,14 +48,6 @@ describe("utils", () => {
       const today = getStartOfDay();
       const tomorrow = getStartOfDay(1);
       expect(tomorrow - today).toBe(24 * 60 * 60);
-    });
-  });
-
-  describe("getDateFromNow", () => {
-    it("returns a Unix timestamp days from now", () => {
-      const now = Math.floor(Date.now() / 1000);
-      const fiveDays = getDateFromNow(5);
-      expect(fiveDays - now).toBe(5 * 24 * 60 * 60);
     });
   });
 
@@ -228,13 +211,13 @@ describe("utils", () => {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: 1234567890,
-          status: RELEASE_STATUS_EARLY_ACCESS,
+          status: 3,
         },
         {
           platform: PLATFORM_PC,
           release_region: REGION_WORLDWIDE,
           date: 1234567891,
-          status: RELEASE_STATUS_BETA,
+          status: 2,
         },
       ];
       expect(findReleaseInfo(releaseDates)).toEqual({});
@@ -412,39 +395,6 @@ describe("utils", () => {
     });
   });
 
-  describe("getGameStatusInfo", () => {
-    it("returns null for released status", () => {
-      expect(getGameStatusInfo(GAME_STATUS_RELEASED)).toBeNull();
-    });
-
-    it("returns mapped info for known status", () => {
-      const status = GAME_STATUS_BETA;
-      expect(getGameStatusInfo(status)).toBe(GAME_STATUS_MAP[status] ?? null);
-    });
-
-    it("returns null for unknown status", () => {
-      expect(getGameStatusInfo(999)).toBeNull();
-    });
-  });
-
-  describe("resolveGameStatus", () => {
-    it("does not surface prerelease game status for full releases", () => {
-      expect(resolveGameStatus(GAME_STATUS_BETA, RELEASE_STATUS_FULL)).toBeUndefined();
-    });
-
-    it("returns early‑access from release status", () => {
-      expect(resolveGameStatus(GAME_STATUS_RELEASED, RELEASE_STATUS_EARLY_ACCESS)).toBe(GAME_STATUS_EARLY_ACCESS);
-    });
-
-    it("returns beta from release status", () => {
-      expect(resolveGameStatus(GAME_STATUS_RELEASED, RELEASE_STATUS_BETA)).toBe(GAME_STATUS_BETA);
-    });
-
-    it("returns undefined otherwise", () => {
-      expect(resolveGameStatus(GAME_STATUS_RELEASED, RELEASE_STATUS_FULL)).toBeUndefined();
-    });
-  });
-
   describe("transformGameData", () => {
     it("transforms an IGDB game into the expected shape", () => {
       const game: IGDBGame = {
@@ -475,7 +425,6 @@ describe("utils", () => {
           },
         ],
         hypes: 42,
-        game_status: GAME_STATUS_RELEASED,
         popScore: 75,
       };
 
@@ -496,11 +445,10 @@ describe("utils", () => {
       expect(result.link).toBe("https://store.steampowered.com/app/123");
       expect(result.hypes).toBe(42);
       expect(result.isHyped).toBe(true);
-      expect(result.gameStatus).toBeUndefined();
       expect(result.popScore).toBe(75);
     });
 
-    it("only exposes popScore for hyped games", () => {
+    it("exposes popScore for non-hyped games", () => {
       const game: IGDBGame = {
         id: 123,
         name: "Unhyped Game",
@@ -517,7 +465,7 @@ describe("utils", () => {
       };
 
       const result = transformGameData(game);
-      expect(result.popScore).toBeUndefined();
+      expect(result.popScore).toBe(42);
       expect(result.isHyped).toBe(false);
     });
 
