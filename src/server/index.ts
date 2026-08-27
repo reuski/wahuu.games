@@ -510,8 +510,8 @@ function categorizeGames(games: IGDBGame[]): Game[] {
 
   return [
     ...hypedUpcoming.map(({ game }) => transformGameData(game, true)),
-    ...otherUpcoming.map(({ game }) => transformGameData(game, false)),
     ...hypedReleased.map(({ game }) => transformGameData(game, true)),
+    ...otherUpcoming.map(({ game }) => transformGameData(game, false)),
   ];
 }
 
