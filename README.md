@@ -58,8 +58,10 @@ A release calendar for full PC games (Windows, macOS and Linux). Console dates n
 ### Installation
 
 ```bash
-bun install
+bun install --frozen-lockfile
 ```
+
+Installs use the reviewed versions in `bun.lock`. Dependabot checks Bun dependencies on weekdays and proposes the latest stable releases, including majors, for CI to test. To refresh manually, run `bun update --latest` and review `package.json` and `bun.lock` together.
 
 Create a `.env` file:
 
