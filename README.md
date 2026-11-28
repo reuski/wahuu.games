@@ -1,11 +1,13 @@
 # Wahuu Games
 
-A fast, minimal game discovery platform aggregating recent releases and upcoming titles across PC and consoles. Uses a custom PopScore algorithm to surface the most anticipated games.
+A release calendar for full PC games (Windows, macOS and Linux). Console dates never qualify a title; a console badge means a simultaneous release.
 
 ## Core Features
 
-- **Curated Calendar:** "Hyped" and "Other Upcoming" games, plus recent releases.
-- **PopScore:** Custom 0-1 hype metric combining IGDB visits, wishlists, Steam players, reviews, and follows. Displayed as 0-100 in the UI.
+- **Most anticipated:** Up to eight highlights from today through the end of the UTC month or the end of the day 14 days ahead, whichever is later. Today stays upcoming all day.
+- **Popular recent releases:** Up to four highlights from the previous seven days.
+- **Also coming this week:** Remaining eligible launches through the day seven days ahead, without duplicating highlights.
+- **Eligibility:** A main game, not DLC, a child game or a variant edition, with a day-specific full desktop release. Alpha, beta, early-access, offline, cancelled and delisted games are excluded. The calendar uses the first full PC date in the preferred regions (worldwide, Europe, North America), falling back to other regions. A later console launch or regional rollout doesn't reset that date.
 - **Smart Caching:** In-memory cache with background cron updates (every 2h) for sub-millisecond API responses.
 - **Robust Backend:** ElysiaJS with rate limiting, retries, and error handling for IGDB API interactions.
 - **Modern Frontend:** Lit Web Components with Shadow DOM, plain CSS, and CSS Custom Properties.
@@ -106,13 +108,16 @@ bun run typecheck  # TypeScript check
 
 ### PopScore Algorithm
 
-1. Metrics are normalized against the 90th percentile of the dataset.
-2. Normalized values are clipped to [0, 1.25].
-3. Weighted sum is applied; weights differ for upcoming vs. released games.
-4. Final score is clamped to [0, 1].
+PopScore measures **interest, not review quality**. It compares games within the same refresh and release stage; a 70 before launch is not equivalent to a 70 after launch. The API uses 0–1; cards round to 0–100.
 
-**Upcoming weights:** wishlists, hypes, follows, want-to-play, visits, established series, Steam metrics.
-**Released weights:** Steam players, Steam reviews, top sellers, playing, visits, rating count, follows, want-to-play.
+| Stage    | Signals and weights                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Upcoming | Steam wishlist chart 34%, IGDB hypes (pre-release follows) 34%, want-to-play 24%, visits 8%                                           |
+| Recent   | Steam peak players 30%, positive review count 24%, IGDB playing 18%, rating count 14%, Steam top sellers 6%, IGDB hypes 5%, visits 3% |
+
+For each signal, take the interpolated 90th percentile `p90` of positive values in that stage. A value `x` contributes `weight × x / (x + p90 / 4)`: a typical high signal earns 80% of its weight, without tying all outliers at a cap. For hypes, use a reference of at least 10 follows so a single follow cannot carry a quiet calendar. Missing signals contribute zero and do not redistribute their weight. A title gets no automatic boost for belonging to a franchise. These weights are editorial choices, not predictions trained on sales.
+
+Select highlights by unrounded score (minimum 0.25), then nearer upcoming or more recent past date, then IGDB ID. Display the selected games in calendar order, using score and ID for same-day ties. Steam coverage is uneven: a missing signal is not evidence that nobody is playing.
 
 ### Frontend
 

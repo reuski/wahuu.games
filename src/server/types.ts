@@ -27,7 +27,7 @@ export const GameSchema = t.Object({
   link: t.Optional(t.String()),
   hypes: t.Optional(t.Number()),
   isHyped: t.Optional(t.Boolean()),
-  popScore: t.Optional(t.Number()),
+  popScore: t.Optional(t.Number({ minimum: 0, maximum: 1 })),
 });
 
 export const GamesResponseSchema = t.Object({
@@ -45,6 +45,7 @@ export interface IGDBGame {
   platforms?: { id: number; name: string; abbreviation?: string }[];
   release_dates?: {
     date: number;
+    d?: number;
     platform: number;
     release_region: number;
     status: number;
@@ -53,16 +54,12 @@ export interface IGDBGame {
   genres?: { id: number; name: string }[];
   game_modes?: { id: number; name: string }[];
   hypes?: number;
-  follows?: number;
   rating_count?: number;
   total_rating_count?: number;
   aggregated_rating_count?: number;
-  franchises?: { id: number }[];
-  collections?: { id: number }[];
   websites?: { url: string; type: number }[];
   game_status?: number;
   player_perspectives?: { id: number; name: string }[];
-  popScore?: number;
   calendarRelease?: ReleaseInfo;
 }
 

@@ -4,7 +4,7 @@ import {
   PLATFORM_GROUPS,
   PLATFORM_PC,
   PREFERRED_RELEASE_REGION_IDS,
-  VISIBLE_RELEASE_STATUS_IDS,
+  RELEASE_STATUS_FULL,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
 } from "./constants";
@@ -35,31 +35,12 @@ export function getEndOfMonth(): number {
 
 export function getRelativeTime(date: string | Date | number): RelativeTimeResult {
   const targetDate = new Date(date);
-  const now = new Date();
-  const diffMs = targetDate.getTime() - now.getTime();
-  const isFuture = diffMs > 0;
-
-  const startOfToday = new Date(getStartOfDay() * 1000);
-  const startOfTomorrow = new Date(getStartOfDay(1) * 1000);
-  const startOfYesterday = new Date(getStartOfDay(-1) * 1000);
-
-  let relativeTime = "";
-
-  if (targetDate >= startOfToday && targetDate < startOfTomorrow) {
-    relativeTime = "Today";
-  } else if (targetDate >= startOfTomorrow && targetDate < new Date(getStartOfDay(2) * 1000)) {
-    relativeTime = "Tomorrow";
-  } else if (targetDate >= startOfYesterday && targetDate < startOfToday) {
-    relativeTime = "Yesterday";
-  } else if (isFuture) {
-    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-    relativeTime = `In ${diffDays} day${diffDays === 1 ? "" : "s"}`;
-  } else {
-    const diffDays = Math.floor(-diffMs / (1000 * 60 * 60 * 24));
-    relativeTime = `${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
-  }
+  const days = Math.floor(targetDate.getTime() / 86_400_000) - Math.floor(Date.now() / 86_400_000);
+  const relativeTime =
+    ["Yesterday", "Today", "Tomorrow"][days + 1] ?? (days > 0 ? `In ${days} days` : `${-days} days ago`);
 
   const fullDate = targetDate.toLocaleDateString("en-US", {
+    timeZone: "UTC",
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -104,30 +85,12 @@ export function findReleaseInfo(
 ): ReleaseInfo {
   if (!releaseDates?.length) return {};
 
-  const fullReleases = releaseDates.filter(
-    (release) => VISIBLE_RELEASE_STATUS_IDS.includes(release.status) && isInReleaseWindow(release.date, options),
-  );
-
-  if (!fullReleases.length) return {};
-
-  const preferredRegionalReleases = fullReleases.filter((release) =>
-    PREFERRED_RELEASE_REGION_IDS.includes(release.release_region),
-  );
-  const qualifying = preferredRegionalReleases.length ? preferredRegionalReleases : fullReleases;
-  const desktopReleases = qualifying.filter((release) => DESKTOP_PLATFORM_IDS.includes(release.platform));
-
-  if (!desktopReleases.length) return {};
-
-  const now = getStartOfDay();
-  const upcoming = desktopReleases.filter((release) => release.date >= now).sort((a, b) => a.date - b.date);
-  const selectedRelease = upcoming[0] ?? desktopReleases.sort((a, b) => b.date - a.date)[0];
-
-  return selectedRelease ? buildReleaseInfo(selectedRelease, qualifying) : {};
-}
-
-export function isUpcoming(game: IGDBGame): boolean {
-  const releaseDate = game.calendarRelease?.date ?? findReleaseInfo(game.release_dates).date;
-  return !!(releaseDate && releaseDate >= getStartOfDay());
+  const fullReleases = releaseDates.filter((release) => release.status === RELEASE_STATUS_FULL && release.date > 0);
+  const desktop = fullReleases.filter((release) => DESKTOP_PLATFORM_IDS.includes(release.platform));
+  const preferred = desktop.filter((release) => PREFERRED_RELEASE_REGION_IDS.includes(release.release_region));
+  // Pick the launch before applying the window: later regional/platform rollouts aren't new PC games.
+  const first = (preferred.length ? preferred : desktop).sort((a, b) => a.date - b.date)[0];
+  return first && isInReleaseWindow(first.date, options) ? buildReleaseInfo(first, fullReleases) : {};
 }
 
 function getPlatformGroupIds(platformIds: number[]): number[] {
@@ -203,7 +166,7 @@ export function generateScreenshotUrl(screenshots?: { url: string }[]): string |
   return null;
 }
 
-export function transformGameData(game: IGDBGame, isHyped: boolean = false): Game {
+export function transformGameData(game: IGDBGame): Game {
   const releaseInfo = game.calendarRelease ?? findReleaseInfo(game.release_dates);
   const releaseDate = releaseInfo.date;
 
@@ -217,12 +180,11 @@ export function transformGameData(game: IGDBGame, isHyped: boolean = false): Gam
     genre: game.genres || [],
     gameModes: game.game_modes || [],
     perspectives: game.player_perspectives || [],
-    isHyped,
+    isHyped: false,
   };
 
   if (game.summary != null) result.summary = game.summary;
   if (game.hypes != null) result.hypes = game.hypes;
-  if (game.popScore != null) result.popScore = game.popScore;
 
   const link = selectGameLink(game.websites || []);
   if (link != null) result.link = link;

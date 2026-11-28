@@ -9,9 +9,11 @@ export const IGDB_GAME_FIELDS = [
   "name",
   "cover.url",
   "screenshots.url",
-  "platforms.id",
-  "platforms.name",
-  "platforms.abbreviation",
+  "release_dates.date",
+  "release_dates.d",
+  "release_dates.platform",
+  "release_dates.release_region",
+  "release_dates.status",
   "summary",
   "genres.id",
   "genres.name",
@@ -20,18 +22,13 @@ export const IGDB_GAME_FIELDS = [
   "player_perspectives.id",
   "player_perspectives.name",
   "hypes",
-  "follows",
   "rating_count",
   "total_rating_count",
   "aggregated_rating_count",
-  "franchises.id",
-  "collections.id",
   "websites.url",
   "websites.type",
   "game_status",
 ];
-
-export const IGDB_RELEASE_DATE_FIELDS = ["game", "date", "platform", "release_region", "status"];
 
 export const BACKGROUND_UPDATE_INTERVAL = "0 */2 * * *";
 
@@ -49,17 +46,6 @@ export const DESKTOP_PLATFORM_IDS = [PLATFORM_PC, PLATFORM_MAC, PLATFORM_LINUX];
 export const PLAYSTATION_PLATFORM_IDS = [PLATFORM_PLAYSTATION_5, PLATFORM_PLAYSTATION_4];
 export const XBOX_PLATFORM_IDS = [PLATFORM_XBOX_SERIES, PLATFORM_XBOX_ONE];
 export const SWITCH_PLATFORM_IDS = [PLATFORM_SWITCH];
-
-export const CALENDAR_PLATFORM_IDS = [
-  PLATFORM_PC,
-  PLATFORM_PLAYSTATION_5,
-  PLATFORM_XBOX_SERIES,
-  PLATFORM_SWITCH,
-  PLATFORM_PLAYSTATION_4,
-  PLATFORM_XBOX_ONE,
-  PLATFORM_MAC,
-  PLATFORM_LINUX,
-];
 
 export const PLATFORM_GROUPS = [
   { id: PLATFORM_PC, ids: DESKTOP_PLATFORM_IDS, name: "PC", abbreviation: "PC", kind: "desktop" },
@@ -81,26 +67,33 @@ export const REGION_NORTH_AMERICA = 2;
 export const REGION_WORLDWIDE = 8;
 
 export const PREFERRED_RELEASE_REGION_IDS = [REGION_WORLDWIDE, REGION_EUROPE, REGION_NORTH_AMERICA];
-export const VISIBLE_RELEASE_STATUS_IDS = [RELEASE_STATUS_FULL];
 
 export const WEBSITE_TYPE_OFFICIAL = 1;
 export const WEBSITE_TYPE_STEAM = 13;
 
 export const GAME_TYPE_MAIN_GAME = 0;
 
+export const GAME_STATUS_ALPHA = 2;
+export const GAME_STATUS_BETA = 3;
+export const GAME_STATUS_EARLY_ACCESS = 4;
 export const GAME_STATUS_OFFLINE = 5;
 export const GAME_STATUS_CANCELLED = 6;
 export const GAME_STATUS_DELISTED = 8;
 
-export const EXCLUDED_CALENDAR_GAME_STATUS_IDS = [GAME_STATUS_OFFLINE, GAME_STATUS_CANCELLED, GAME_STATUS_DELISTED];
+export const EXCLUDED_CALENDAR_GAME_STATUS_IDS = [
+  GAME_STATUS_ALPHA,
+  GAME_STATUS_BETA,
+  GAME_STATUS_EARLY_ACCESS,
+  GAME_STATUS_OFFLINE,
+  GAME_STATUS_CANCELLED,
+  GAME_STATUS_DELISTED,
+];
 export const EXCLUDED_GENRE_IDS = [26, 34, 35];
 
 export const HYPED_UPCOMING_COUNT = 8;
 export const HYPED_RELEASED_COUNT = 4;
 
 export const PERCENTILE_90 = 0.9;
-export const SCORE_CAP = 1.25;
-export const MAX_POP_SCORE = 1;
 export const MIN_HYPED_SCORE = 0.25;
 
 export const UPCOMING_GAMES_DAYS_AHEAD = 14;
@@ -117,24 +110,19 @@ export const POPULARITY_TYPE_MAP = {
   10: "mostWishlistedUpcoming",
 } as const;
 
-export const UPCOMING_WEIGHTS: Record<string, number> = {
-  mostWishlistedUpcoming: 0.3,
-  hypes: 0.22,
-  follows: 0.18,
-  wantToPlay: 0.12,
+export const UPCOMING_WEIGHTS = {
+  mostWishlistedUpcoming: 0.34,
+  hypes: 0.34,
+  wantToPlay: 0.24,
   igdbVisits: 0.08,
-  establishedSeries: 0.06,
-  steam24hrPeakPlayers: 0.03,
-  steamPositiveReviews: 0.01,
 };
 
-export const RELEASED_WEIGHTS: Record<string, number> = {
-  steam24hrPeakPlayers: 0.24,
-  steamPositiveReviews: 0.2,
-  globalTopSellers: 0.18,
-  igdbPlaying: 0.12,
-  igdbVisits: 0.1,
-  ratingCount: 0.08,
-  follows: 0.05,
-  wantToPlay: 0.03,
+export const RELEASED_WEIGHTS = {
+  steam24hrPeakPlayers: 0.3,
+  steamPositiveReviews: 0.24,
+  igdbPlaying: 0.18,
+  ratingCount: 0.14,
+  globalTopSellers: 0.06,
+  hypes: 0.05,
+  igdbVisits: 0.03,
 };

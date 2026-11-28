@@ -103,13 +103,9 @@ export class App extends LitElement {
     return html`
       <layout-main>
         <div class="header">
-          <h1>Video Games</h1>
+          <h1>PC Release Calendar</h1>
           <p class="subtitle">
-            ${
-              this.gamesState.games.length > 0
-                ? `${this.gamesState.games.length} fresh games. Wahuu!`
-                : "Loading video games ..."
-            }
+            Full PC releases on Windows, macOS and Linux. No early access or DLC.
           </p>
           ${this.gamesState.lastUpdated ? html` <div class="last-updated">${this.renderLastUpdated()}</div> ` : ""}
           <div class="divider"></div>
@@ -128,7 +124,7 @@ export class App extends LitElement {
       return html` <spinner-main></spinner-main> `;
     }
 
-    return html` <grid-main .games=${this.gamesState.games}></grid-main> `;
+    return html`<grid-main .games=${this.gamesState.games} .lastUpdated=${this.gamesState.lastUpdated}></grid-main>`;
   }
 
   private renderLastUpdated() {

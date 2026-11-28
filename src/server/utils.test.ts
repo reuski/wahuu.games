@@ -18,7 +18,6 @@ import {
   getEndOfDay,
   getRelativeTime,
   getStartOfDay,
-  isUpcoming,
   selectGameLink,
   sleep,
   transformGameData,
@@ -223,7 +222,7 @@ describe("utils", () => {
       expect(findReleaseInfo(releaseDates)).toEqual({});
     });
 
-    it("returns upcoming release if available", () => {
+    it("does not relist an already released PC game as upcoming", () => {
       const now = Math.floor(Date.now() / 1000);
       const past = now - 86400;
       const future = now + 86400;
@@ -242,11 +241,11 @@ describe("utils", () => {
         },
       ];
       const result = findReleaseInfo(releaseDates);
-      expect(result.date).toBe(future);
+      expect(result.date).toBe(past);
       expect(result.platformIds).toEqual([PLATFORM_PC]);
     });
 
-    it("returns most recent past release if no upcoming", () => {
+    it("uses the first full desktop launch among past dates", () => {
       const now = Math.floor(Date.now() / 1000);
       const past1 = now - 2 * 86400;
       const past2 = now - 86400;
@@ -265,7 +264,7 @@ describe("utils", () => {
         },
       ];
       const result = findReleaseInfo(releaseDates);
-      expect(result.date).toBe(past2);
+      expect(result.date).toBe(past1);
       expect(result.platformIds).toEqual([PLATFORM_PC]);
     });
 
@@ -295,56 +294,6 @@ describe("utils", () => {
         status: RELEASE_STATUS_FULL,
         platformIds: [PLATFORM_PC],
       });
-    });
-  });
-
-  describe("isUpcoming", () => {
-    it("returns true for future release dates", () => {
-      const game: IGDBGame = {
-        id: 1,
-        name: "Test Game",
-        release_dates: [
-          {
-            platform: PLATFORM_PC,
-            release_region: REGION_WORLDWIDE,
-            date: Math.floor(Date.now() / 1000) + 86400,
-            status: RELEASE_STATUS_FULL,
-          },
-        ],
-      };
-      expect(isUpcoming(game)).toBe(true);
-    });
-
-    it("returns false for past release dates", () => {
-      const game: IGDBGame = {
-        id: 1,
-        name: "Test Game",
-        release_dates: [
-          {
-            platform: PLATFORM_PC,
-            release_region: REGION_WORLDWIDE,
-            date: Math.floor(Date.now() / 1000) - 86400,
-            status: RELEASE_STATUS_FULL,
-          },
-        ],
-      };
-      expect(isUpcoming(game)).toBe(false);
-    });
-
-    it("keeps today's releases upcoming for the full day", () => {
-      const game: IGDBGame = {
-        id: 1,
-        name: "Today Game",
-        release_dates: [
-          {
-            platform: PLATFORM_PC,
-            release_region: REGION_WORLDWIDE,
-            date: getStartOfDay(),
-            status: RELEASE_STATUS_FULL,
-          },
-        ],
-      };
-      expect(isUpcoming(game)).toBe(true);
     });
   });
 
@@ -425,10 +374,9 @@ describe("utils", () => {
           },
         ],
         hypes: 42,
-        popScore: 75,
       };
 
-      const result = transformGameData(game, true);
+      const result = transformGameData(game);
       expect(result.id).toBe(123);
       expect(result.name).toBe("Test Game");
       expect(result.coverUrl).toBe("//images.igdb.com/igdb/image/upload/t_cover_big/abc.jpg");
@@ -444,28 +392,6 @@ describe("utils", () => {
       expect(result.perspectives).toEqual([{ id: 4, name: "First person" }]);
       expect(result.link).toBe("https://store.steampowered.com/app/123");
       expect(result.hypes).toBe(42);
-      expect(result.isHyped).toBe(true);
-      expect(result.popScore).toBe(75);
-    });
-
-    it("exposes popScore for non-hyped games", () => {
-      const game: IGDBGame = {
-        id: 123,
-        name: "Unhyped Game",
-        cover: { url: "//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg" },
-        release_dates: [
-          {
-            platform: PLATFORM_PC,
-            release_region: REGION_WORLDWIDE,
-            date: 1234567890,
-            status: RELEASE_STATUS_FULL,
-          },
-        ],
-        popScore: 42,
-      };
-
-      const result = transformGameData(game);
-      expect(result.popScore).toBe(42);
       expect(result.isHyped).toBe(false);
     });
 

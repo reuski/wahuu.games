@@ -423,7 +423,7 @@ export class Card extends LitElement {
     const popScore = Math.round(this.game.popScore * 100);
 
     return html`
-      <div class="popscore-badge" title="PopScore ${popScore}">
+      <div class="popscore-badge" title="PopScore: ${popScore}/100 · Relative popularity among similar releases, not a review rating">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="24"
@@ -452,7 +452,6 @@ export class Card extends LitElement {
     const { name, coverUrl, releaseDate, link, summary, screenshotUrl } = this.game;
 
     const { relativeTime, fullDate } = getRelativeTime(releaseDate * 1000);
-    const displayDate = relativeTime;
 
     const coverImage = coverUrl || screenshotUrl;
     const screenshotImage = screenshotUrl || coverUrl;
@@ -477,8 +476,8 @@ export class Card extends LitElement {
         ${this.getPlatformBadges()}
       </div>
       <div class="card-content">
-        <h2 class="card-title" title="${name}">${name}</h2>
-        <p class="card-date" title="${fullDate}">${displayDate}</p>
+        <h3 class="card-title" title="${name}">${name}</h3>
+        <p class="card-date">${relativeTime} · ${fullDate}</p>
       </div>
     `;
 
