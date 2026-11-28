@@ -4,31 +4,33 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  test: # Required by the main branch ruleset.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          bun-version: latest
-
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('**/*.nix', '**/flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Install dependencies
-        run: bun install
-
-      - name: Run tests
-        run: bun test
-
-      - name: Check formatting & linting
-        run: bun run check:ci
-
+        run: nix develop --no-update-lock-file --command bun install --frozen-lockfile
+      - name: Tests
+        run: nix develop --no-update-lock-file --command bun test
+      - name: Check
+        run: nix develop --no-update-lock-file --command bun run check:ci
       - name: Typecheck
-        run: bun run typecheck
-
+        run: nix develop --no-update-lock-file --command bun run typecheck
       - name: Build
-        run: bun run build
+        run: nix develop --no-update-lock-file --command bun run build
