@@ -53,7 +53,7 @@ A release calendar for full PC games (Windows, macOS and Linux). Console dates n
 
 ### Prerequisites
 
-- [Bun](https://bun.sh)
+Use [Bun](https://bun.sh) directly, or run `nix develop` to enter the Bun shell pinned by `flake.lock` (requires Nix with flakes enabled). To load that same shell automatically, enable your shell’s [direnv hook](https://direnv.net/docs/hook.html), review `.envrc`, then run `direnv allow` in this directory.
 
 ### Installation
 
