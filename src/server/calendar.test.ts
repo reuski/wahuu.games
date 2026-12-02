@@ -21,7 +21,7 @@ const window = {
 };
 const release = (offset: number, platform = PLATFORM_PC, status = RELEASE_STATUS_FULL) => ({
   date: window.today + offset * day,
-  d: new Date((window.today + offset * day) * 1000).getUTCDate(),
+  date_format: 0, // IGDB YYYYMMDD rows can omit the day component (d).
   platform,
   status,
   release_region: REGION_WORLDWIDE,
@@ -79,6 +79,15 @@ describe("PC calendar", () => {
     expect(candidates.map((g) => [g.id, g.calendarRelease?.date])).toEqual([[5, release(2).date]]);
   });
 
+  it("uses only YYYYMMDD rows even when less precise dates have timestamps", () => {
+    const coarse = [1, 2, 3, 4, 5, 6, 7].map((date_format) => ({ ...release(0), date_format }));
+    const candidates = calendarCandidates(
+      [game(1, 0, { release_dates: coarse }), game(2, 0, { release_dates: [...coarse, release(2)] })],
+      window,
+    );
+    expect(candidates.map((g) => [g.id, g.calendarRelease?.date])).toEqual([[2, release(2).date]]);
+  });
+
   it("scores anticipation separately from reviews and play, without redistributing missing weights", () => {
     for (const weights of [UPCOMING_WEIGHTS, RELEASED_WEIGHTS]) {
       expect(Object.values(weights).reduce((sum, w) => sum + w, 0)).toBeCloseTo(1);
@@ -103,6 +112,17 @@ describe("PC calendar", () => {
     const picks = (hypes: number) => calendar([game(1, 0, { hypes })])[0]?.isHyped;
     expect(picks(100)).toBe(true);
     expect(picks(1)).toBe(false);
+  });
+
+  it("reserves four recent slots by released score even when none reaches the anticipation cutoff", () => {
+    const upcoming = Array.from({ length: 8 }, (_, i) => game(i + 1, 1, { hypes: 100 }));
+    const recent = Array.from({ length: 6 }, (_, i) => game(i + 20, -1));
+    // Only IGDB playing is reported this week: even the leader earns less than its 0.18 weight.
+    const signals = [1, 2, 3, 4, 5].map((players, i) => signal(i + 20, 3, players));
+    const picks = calendar([...upcoming, ...recent], signals).filter((g) => g.isHyped);
+    expect(picks.map((g) => g.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 24, 23, 22, 21]);
+    // With fewer than four measured releases, don't fill the remaining slots with unscored titles.
+    expect(calendar(recent, [signal(24, 6, 10)]).map((g) => g.id)).toEqual([24]);
   });
 
   it("interpolates the nonzero P90 and keeps outliers distinct and bounded", () => {

@@ -10,7 +10,7 @@ export const IGDB_GAME_FIELDS = [
   "cover.url",
   "screenshots.url",
   "release_dates.date",
-  "release_dates.d",
+  "release_dates.date_format",
   "release_dates.platform",
   "release_dates.release_region",
   "release_dates.status",
@@ -62,6 +62,9 @@ export const PLATFORM_GROUPS = [
 
 export const RELEASE_STATUS_FULL = 6;
 
+// IGDB release_dates.date_format: 0 = YYYYMMDD (exact day), 1 = YYYYMM, 2 = YYYY, 3..6 quarters, 7 TBD.
+export const RELEASE_DATE_FORMAT_EXACT_DAY = 0;
+
 export const REGION_EUROPE = 1;
 export const REGION_NORTH_AMERICA = 2;
 export const REGION_WORLDWIDE = 8;
@@ -94,7 +97,7 @@ export const HYPED_UPCOMING_COUNT = 8;
 export const HYPED_RELEASED_COUNT = 4;
 
 export const PERCENTILE_90 = 0.9;
-export const MIN_HYPED_SCORE = 0.25;
+export const MIN_UPCOMING_HYPED_SCORE = 0.25;
 
 export const UPCOMING_GAMES_DAYS_AHEAD = 14;
 export const OTHER_UPCOMING_GAMES_DAYS_AHEAD = 7;

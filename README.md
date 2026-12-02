@@ -119,7 +119,7 @@ PopScore measures **interest, not review quality**. It compares games within the
 
 For each signal, take the interpolated 90th percentile `p90` of positive values in that stage. A value `x` contributes `weight × x / (x + p90 / 4)`: a typical high signal earns 80% of its weight, without tying all outliers at a cap. For hypes, use a reference of at least 10 follows so a single follow cannot carry a quiet calendar. Missing signals contribute zero and do not redistribute their weight. A title gets no automatic boost for belonging to a franchise. These weights are editorial choices, not predictions trained on sales.
 
-Select highlights by unrounded score (minimum 0.25), then nearer upcoming or more recent past date, then IGDB ID. Display the selected games in calendar order, using score and ID for same-day ties. Steam coverage is uneven: a missing signal is not evidence that nobody is playing.
+Reserve eight slots for upcoming games and four for recent releases; the groups do not compete for slots. Upcoming highlights need an anticipation score of at least 0.25. Recent highlights are the four highest positive released scores of the week, even when Steam coverage is sparse. Leave slots empty rather than featuring games with no signal. Select by unrounded score, then nearer upcoming or more recent past date, then IGDB ID. Display the selected games in calendar order, using score and ID for same-day ties. Steam coverage is uneven: a missing signal is not evidence that nobody is playing.
 
 ### Frontend
 

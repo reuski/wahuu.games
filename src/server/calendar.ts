@@ -3,11 +3,12 @@ import {
   EXCLUDED_GENRE_IDS,
   HYPED_RELEASED_COUNT,
   HYPED_UPCOMING_COUNT,
-  MIN_HYPED_SCORE,
+  MIN_UPCOMING_HYPED_SCORE,
   OTHER_UPCOMING_GAMES_DAYS_AHEAD,
   PERCENTILE_90,
   POPULARITY_TYPE_MAP,
   RECENT_GAMES_DAYS_AGO,
+  RELEASE_DATE_FORMAT_EXACT_DAY,
   RELEASED_WEIGHTS,
   UPCOMING_GAMES_DAYS_AHEAD,
   UPCOMING_WEIGHTS,
@@ -30,7 +31,7 @@ export function calendarCandidates(games: IGDBGame[], window: ReturnType<typeof 
     if (!game.cover && !game.screenshots?.length) return false;
     if (game.genres?.length && game.genres.every(({ id }) => EXCLUDED_GENRE_IDS.includes(id))) return false;
     game.calendarRelease = findReleaseInfo(
-      game.release_dates?.filter((release) => release.d != null),
+      game.release_dates?.filter((release) => release.date_format === RELEASE_DATE_FORMAT_EXACT_DAY),
       window,
     );
     return game.calendarRelease.date != null;
@@ -70,10 +71,7 @@ function byScore(a: Game, b: Game) {
 }
 
 function highlights(games: Game[], limit: number, byDate: (a: Game, b: Game) => number) {
-  const picks = games
-    .filter((g) => (g.popScore ?? 0) >= MIN_HYPED_SCORE)
-    .sort((a, b) => byScore(a, b) || byDate(a, b) || a.id - b.id)
-    .slice(0, limit);
+  const picks = games.sort((a, b) => byScore(a, b) || byDate(a, b) || a.id - b.id).slice(0, limit);
   for (const pick of picks) pick.isHyped = true;
   return picks.sort((a, b) => byDate(a, b) || byScore(a, b) || a.id - b.id);
 }
@@ -106,9 +104,12 @@ export function rankCalendar(
   scoreCohort(upcoming, metrics, UPCOMING_WEIGHTS);
   scoreCohort(recent, metrics, RELEASED_WEIGHTS);
   const soonest = (a: Game, b: Game) => a.releaseDate - b.releaseDate;
+  const anticipated = upcoming.filter((g) => (g.popScore ?? 0) >= MIN_UPCOMING_HYPED_SCORE);
+  // Compare releases to their peers even when Steam player/review coverage is sparse.
+  const scoredRecent = recent.filter((g) => (g.popScore ?? 0) > 0);
   return [
-    ...highlights(upcoming, HYPED_UPCOMING_COUNT, soonest),
-    ...highlights(recent, HYPED_RELEASED_COUNT, (a, b) => soonest(b, a)),
+    ...highlights(anticipated, HYPED_UPCOMING_COUNT, soonest),
+    ...highlights(scoredRecent, HYPED_RELEASED_COUNT, (a, b) => soonest(b, a)),
     ...upcoming
       .filter((g) => !g.isHyped && g.releaseDate <= window.otherEnd)
       .sort((a, b) => soonest(a, b) || byScore(a, b) || a.id - b.id),

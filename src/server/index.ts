@@ -14,6 +14,7 @@ import {
   IGDB_PAGE_LIMIT,
   IGDB_REQUEST_INTERVAL_MS,
   POPULARITY_TYPE_MAP,
+  RELEASE_DATE_FORMAT_EXACT_DAY,
   RELEASE_STATUS_FULL,
 } from "./constants";
 import logger, { getLogs } from "./logger";
@@ -117,7 +118,7 @@ async function fetchCalendarIds(token: string, startDate: number, endDate: numbe
       `
       fields game;
       where status = ${RELEASE_STATUS_FULL} & platform = (${DESKTOP_PLATFORM_IDS.join(",")}) &
-        d != null & date >= ${startDate} & date <= ${endDate};
+        date_format = ${RELEASE_DATE_FORMAT_EXACT_DAY} & date >= ${startDate} & date <= ${endDate};
       sort id asc; limit ${IGDB_PAGE_LIMIT}; offset ${offset};
     `,
       token,
@@ -173,7 +174,7 @@ async function fetchGames(): Promise<Game[]> {
   const token = await getTwitchToken();
   const ids = await fetchCalendarIds(token, window.startDate, window.endDate);
   const candidates = calendarCandidates(await fetchGamesByIds(ids, token), window);
-  logger.info(`Fetched ${candidates.length} eligible PC releases from IGDB.`);
+  logger.info(`Discovered ${ids.length} PC release-date game IDs; ${candidates.length} candidates are eligible.`);
 
   let primitives: PopularityPrimitive[] = [];
   try {

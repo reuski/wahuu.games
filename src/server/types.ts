@@ -45,7 +45,7 @@ export interface IGDBGame {
   platforms?: { id: number; name: string; abbreviation?: string }[];
   release_dates?: {
     date: number;
-    d?: number;
+    date_format?: number;
     platform: number;
     release_region: number;
     status: number;
