@@ -476,7 +476,7 @@ export class Card extends LitElement {
         ${this.getPlatformBadges()}
       </div>
       <div class="card-content">
-        <h3 class="card-title" title="${name}">${name}</h3>
+        <h2 class="card-title" title="${name}">${name}</h2>
         <p class="card-date">${relativeTime} · ${fullDate}</p>
       </div>
     `;

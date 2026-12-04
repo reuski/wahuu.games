@@ -8,9 +8,6 @@ export class Grid extends LitElement {
   @property({ type: Array })
   games: Game[] = [];
 
-  @property({ type: String })
-  lastUpdated: string | null = null;
-
   static styles = css`
     .no-games-container {
       padding-top: var(--spacing-12);
@@ -21,15 +18,6 @@ export class Grid extends LitElement {
     .no-games-text {
       font-size: var(--text-lg);
       color: var(--color-text-3);
-    }
-
-    section + section {
-      margin-top: var(--spacing-8);
-    }
-
-    .section-note {
-      color: var(--color-text-3);
-      margin: var(--spacing-2) 0 var(--spacing-4);
     }
 
     .grid-container {
@@ -67,38 +55,10 @@ export class Grid extends LitElement {
       `;
     }
 
-    // Keep labels aligned with the scoring cohort while a cached response straddles midnight.
-    const snapshot = new Date(this.lastUpdated ?? Date.now());
-    const today = snapshot.setUTCHours(0, 0, 0, 0) / 1000;
     return html`
-      ${this.section(
-        "Most anticipated",
-        "Through month-end or the next 14 days, whichever is longer. Selected by interest, listed by release date.",
-        this.games.filter((g) => g.isHyped && g.releaseDate >= today),
-      )}
-      ${this.section(
-        "Popular recent releases",
-        "The past seven days, with emphasis on player activity and review counts.",
-        this.games.filter((g) => g.isHyped && g.releaseDate < today),
-      )}
-      ${this.section(
-        "Also coming this week",
-        "More full PC releases in date order.",
-        this.games.filter((g) => !g.isHyped && g.releaseDate >= today),
-      )}
-    `;
-  }
-
-  private section(title: string, note: string, games: Game[]) {
-    if (!games.length) return null;
-    return html`
-      <section>
-        <h2>${title}</h2>
-        <p class="section-note">${note}</p>
-        <div class="grid-container">
-          ${games.map((game) => html`<card-main .game=${game}></card-main>`)}
-        </div>
-      </section>
+      <div class="grid-container">
+        ${this.games.map((game) => html`<card-main .game=${game}></card-main>`)}
+      </div>
     `;
   }
 }
