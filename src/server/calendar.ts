@@ -3,8 +3,9 @@ import {
   EXCLUDED_GENRE_IDS,
   HYPED_RELEASED_COUNT,
   HYPED_UPCOMING_COUNT,
-  MIN_UPCOMING_HYPED_SCORE,
+  MIN_HYPE_REFERENCE,
   OTHER_UPCOMING_GAMES_DAYS_AHEAD,
+  P90_SCALE,
   PERCENTILE_90,
   POPULARITY_TYPE_MAP,
   RECENT_GAMES_DAYS_AGO,
@@ -14,14 +15,19 @@ import {
   UPCOMING_WEIGHTS,
 } from "./constants";
 import type { Game, IGDBGame } from "./types";
-import { findReleaseInfo, getEndOfDay, getEndOfMonth, getStartOfDay, transformGameData } from "./utils";
+import { findReleaseInfo, transformGameData } from "./utils";
 
-export function getCalendarWindow() {
+const day = 86_400;
+
+export function getCalendarWindow(now = new Date()) {
+  const today = Math.floor(now.getTime() / (day * 1000)) * day;
+  const monthEnd = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) / 1000 - 1;
+  const endOfDay = (offset: number) => today + (offset + 1) * day - 1;
   return {
-    today: getStartOfDay(),
-    startDate: getStartOfDay(-RECENT_GAMES_DAYS_AGO),
-    endDate: Math.max(getEndOfMonth(), getEndOfDay(UPCOMING_GAMES_DAYS_AHEAD)),
-    otherEnd: getEndOfDay(OTHER_UPCOMING_GAMES_DAYS_AHEAD),
+    today,
+    startDate: today - RECENT_GAMES_DAYS_AGO * day,
+    endDate: Math.max(monthEnd, endOfDay(UPCOMING_GAMES_DAYS_AHEAD)),
+    otherEnd: endOfDay(OTHER_UPCOMING_GAMES_DAYS_AHEAD),
   };
 }
 
@@ -54,13 +60,11 @@ function scoreCohort(games: Game[], metrics: Map<number, Metrics>, weights: Metr
     const position = (positives.length - 1) * PERCENTILE_90;
     const low = positives[Math.floor(position)] ?? 0;
     const high = positives[Math.ceil(position)] ?? low;
-    // Don't let a lone follow define strong anticipation in a thin cohort.
-    const p90 = Math.max(key === "hypes" ? 10 : 0, low + (high - low) * (position % 1));
+    const p90 = Math.max(key === "hypes" ? MIN_HYPE_REFERENCE : 0, low + (high - low) * (position % 1));
     for (const [i, game] of games.entries()) {
       const value = values[i] ?? 0;
       if (value > 0) {
-        // P90 earns 80% of the available weight; larger signals still separate the leaders.
-        game.popScore = (game.popScore ?? 0) + weight * (value / (value + p90 / 4));
+        game.popScore = (game.popScore ?? 0) + weight * (value / (value + p90 * P90_SCALE));
       }
     }
   }
@@ -71,7 +75,10 @@ function byScore(a: Game, b: Game) {
 }
 
 function highlights(games: Game[], limit: number, byDate: (a: Game, b: Game) => number) {
-  const picks = games.sort((a, b) => byScore(a, b) || byDate(a, b) || a.id - b.id).slice(0, limit);
+  const picks = games
+    .filter((game) => (game.popScore ?? 0) > 0)
+    .sort((a, b) => byScore(a, b) || byDate(a, b) || a.id - b.id)
+    .slice(0, limit);
   for (const pick of picks) pick.isHyped = true;
   return picks.sort((a, b) => byDate(a, b) || byScore(a, b) || a.id - b.id);
 }
@@ -103,13 +110,10 @@ export function rankCalendar(
   }
   scoreCohort(upcoming, metrics, UPCOMING_WEIGHTS);
   scoreCohort(recent, metrics, RELEASED_WEIGHTS);
-  const soonest = (a: Game, b: Game) => a.releaseDate - b.releaseDate;
-  const anticipated = upcoming.filter((g) => (g.popScore ?? 0) >= MIN_UPCOMING_HYPED_SCORE);
-  // Compare releases to their peers even when Steam player/review coverage is sparse.
-  const scoredRecent = recent.filter((g) => (g.popScore ?? 0) > 0);
+  const soonest = (a: Game, b: Game) => Math.floor(a.releaseDate / day) - Math.floor(b.releaseDate / day);
   return [
-    ...highlights(anticipated, HYPED_UPCOMING_COUNT, soonest),
-    ...highlights(scoredRecent, HYPED_RELEASED_COUNT, (a, b) => soonest(b, a)),
+    ...highlights(upcoming, HYPED_UPCOMING_COUNT, soonest),
+    ...highlights(recent, HYPED_RELEASED_COUNT, (a, b) => soonest(b, a)),
     ...upcoming
       .filter((g) => !g.isHyped && g.releaseDate <= window.otherEnd)
       .sort((a, b) => soonest(a, b) || byScore(a, b) || a.id - b.id),

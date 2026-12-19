@@ -1,3 +1,2 @@
 [run]
-# Run Node-shebang tools (Biome and TypeScript) with the shell's Bun.
 bun = true

@@ -14,23 +14,21 @@ permissions:
   contents: read
 
 jobs:
-  test: # Required by the main branch ruleset.
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('**/*.nix', '**/flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
+          bun-version: latest
       - name: Install dependencies
-        run: nix develop --no-update-lock-file --command bun install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - name: Tests
-        run: nix develop --no-update-lock-file --command bun test
+        run: bun test
       - name: Check
-        run: nix develop --no-update-lock-file --command bun run check:ci
+        run: bun run check:ci
       - name: Typecheck
-        run: nix develop --no-update-lock-file --command bun run typecheck
+        run: bun run typecheck
       - name: Build
-        run: nix develop --no-update-lock-file --command bun run build
+        run: bun run build

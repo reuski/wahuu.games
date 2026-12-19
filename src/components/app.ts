@@ -2,143 +2,114 @@ import { edenTreaty } from "@elysiajs/eden";
 import { css, html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type { App as ServerApp } from "../server";
-import type { Game } from "../server/types";
-import "./error";
+import type { GamesResponse } from "../server/types";
 import "./grid";
-import "./layout";
-import "./spinner";
 
-interface GamesState {
-  games: Game[];
-  lastUpdated: string | null;
-}
+const elapsed = new Intl.RelativeTimeFormat("en", { style: "narrow" });
 
 @customElement("app-main")
 export class App extends LitElement {
-  private client = edenTreaty<ServerApp>(import.meta.env.DEV ? "http://localhost:3000" : "");
-
-  @state()
-  private gamesState: GamesState = { games: [], lastUpdated: null };
-
-  @state()
-  private error: string | null = null;
-
-  @state()
-  private isLoading: boolean = true;
+  @state() private calendar?: GamesResponse | null;
+  private clock?: number;
 
   static styles = css`
-    .header {
-      text-align: center;
-      padding-top: var(--spacing-8);
-      padding-bottom: var(--spacing-8);
+    :host {
+      display: block;
+      padding-inline: var(--gutter);
     }
 
-    @media (min-width: 1024px) {
-      .header {
-        padding-top: var(--spacing-16);
-        padding-bottom: var(--spacing-16);
-      }
+    header {
+      padding-block: var(--spacing-8);
+      text-align: center;
     }
 
     h1 {
-      margin: 0 0 var(--spacing-4) 0;
-      font-size: var(--text-5xl);
-      letter-spacing: 0.01em;
-      line-height: 1.2;
-      color: var(--color-text-2);
-      font-family: var(--font-display);
-      font-weight: 400;
-      text-rendering: optimizeLegibility;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
+      margin: 0;
+      font: 400 var(--text-display) / 1.15 var(--font-display), var(--font-sans);
     }
 
-    .subtitle {
-      margin: 0 0 var(--spacing-2) 0;
-      color: var(--color-text-3);
-      font-size: var(--text-lg);
-      line-height: 1.4;
+    header p {
+      margin: var(--spacing-2) 0 0;
     }
 
-    .last-updated {
+    time, footer {
+      color: var(--color-muted);
       font-size: var(--text-sm);
-      color: var(--color-text-4);
-      margin-top: var(--spacing-2);
     }
 
-    .divider {
-      margin: var(--spacing-6) auto 0 auto;
-      height: 1px;
-      width: 8rem;
-      background-color: var(--color-surface-4);
-      opacity: 0.6;
+    time {
+      display: block;
+      margin-top: var(--spacing-1);
+    }
+
+    [role="alert"] {
+      color: var(--color-danger);
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: var(--spacing-8);
+      padding-block: var(--spacing-6);
+      border-top: 1px solid var(--color-border);
+    }
+
+    a {
+      color: var(--color-primary);
     }
   `;
 
   connectedCallback() {
     super.connectedCallback();
-    this.fetchGames();
+    this.clock = window.setInterval(() => this.requestUpdate(), 60_000);
   }
 
-  async fetchGames() {
+  disconnectedCallback() {
+    window.clearInterval(this.clock);
+    super.disconnectedCallback();
+  }
+
+  async firstUpdated() {
+    const client = edenTreaty<ServerApp>(window.location.origin);
     try {
-      this.isLoading = true;
-      this.error = null;
-
-      const { data, error } = await this.client.api.games.get({});
-
-      if (data) {
-        this.gamesState = data;
-      } else if (error) {
-        this.error = error.value?.message || error.value?.summary || `Error ${error.status}`;
-      }
-    } catch (_err) {
-      this.error = "Failed to fetch games. Please try again later.";
-    } finally {
-      this.isLoading = false;
+      const { data, error } = await client.api.games.get({});
+      this.calendar = error ? null : data;
+    } catch {
+      this.calendar = null;
     }
   }
 
   render() {
     return html`
-      <layout-main>
-        <div class="header">
-          <h1>Video Games</h1>
-          <p class="subtitle">
-            ${this.isLoading ? "Loading video games ..." : `${this.gamesState.games.length} fresh games. Wahuu!`}
-          </p>
-          ${this.gamesState.lastUpdated ? html` <div class="last-updated">${this.renderLastUpdated()}</div> ` : ""}
-          <div class="divider"></div>
-        </div>
-        ${this.renderContent()}
-      </layout-main>
-    `;
+      <header>
+        <h1>Video Games</h1>
+        ${this.calendar ? this.summary(this.calendar) : null}
+      </header>
+      <main>${this.renderContent()}</main>
+      <footer>PC releases via IGDB <a href="mailto:sami@reuski.dev">Contact</a></footer>`;
+  }
+
+  private summary({ games, lastUpdated }: GamesResponse) {
+    return html`<p>
+      ${games.length} ${games.length === 1 ? "game" : "games"}
+      ${lastUpdated ? this.updatedAt(new Date(lastUpdated)) : null}
+    </p>`;
+  }
+
+  private updatedAt(date: Date) {
+    const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
+    const age =
+      minutes < 1
+        ? "just now"
+        : minutes < 60
+          ? elapsed.format(-minutes, "minute")
+          : elapsed.format(-Math.floor(minutes / 60), "hour");
+    return html`<time datetime=${date.toISOString()} title=${date.toLocaleString()}>Last updated ${age}</time>`;
   }
 
   private renderContent() {
-    if (this.error) {
-      return html` <error-main .error=${this.error}></error-main> `;
-    }
-
-    if (this.isLoading) {
-      return html` <spinner-main></spinner-main> `;
-    }
-
-    return html`<grid-main .games=${this.gamesState.games}></grid-main>`;
-  }
-
-  private renderLastUpdated() {
-    if (!this.gamesState.lastUpdated) return "";
-
-    const lastUpdatedDate = new Date(this.gamesState.lastUpdated);
-    const formattedDate = lastUpdatedDate.toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-
-    return html` Last updated ${formattedDate} `;
+    if (this.calendar === undefined) return html`<p role="status">Loading releases...</p>`;
+    if (this.calendar === null) return html`<p role="alert">Could not load releases. Please try again later.</p>`;
+    return html`<grid-main .calendar=${this.calendar}></grid-main>`;
   }
 }

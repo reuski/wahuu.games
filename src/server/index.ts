@@ -18,8 +18,7 @@ import {
   RELEASE_STATUS_FULL,
 } from "./constants";
 import logger, { getLogs } from "./logger";
-import { type Game, GamesResponseSchema, type IGDBGame, type TwitchToken } from "./types";
-import { sleep } from "./utils";
+import { type Game, type GamesResponse, GamesResponseSchema, type IGDBGame, type TwitchToken } from "./types";
 
 const TWITCH_CLIENT_ID = Bun.env.TWITCH_CLIENT_ID;
 const TWITCH_CLIENT_SECRET = Bun.env.TWITCH_CLIENT_SECRET;
@@ -40,7 +39,7 @@ async function fetcher<T>(endpoint: string, body: string, token: string): Promis
 
       if (timeSinceLastRequest < IGDB_REQUEST_INTERVAL_MS) {
         const delay = IGDB_REQUEST_INTERVAL_MS - timeSinceLastRequest;
-        await sleep(delay);
+        await Bun.sleep(delay);
       }
 
       lastRequestTimestamp = Date.now();
@@ -69,7 +68,7 @@ async function fetcher<T>(endpoint: string, body: string, token: string): Promis
       }
       const backoffTime = IGDB_INITIAL_BACKOFF_MS * 2 ** (attempt - 1);
       logger.info(`Attempt ${attempt} failed for ${endpoint}. Retrying in ${backoffTime}ms...`);
-      await sleep(backoffTime);
+      await Bun.sleep(backoffTime);
     }
   }
   throw new Error("Max retries reached");
@@ -169,8 +168,8 @@ async function fetchGamesByIds(gameIds: number[], token: string): Promise<IGDBGa
   return games;
 }
 
-async function fetchGames(): Promise<Game[]> {
-  const window = getCalendarWindow();
+async function fetchGames(now: Date): Promise<Game[]> {
+  const window = getCalendarWindow(now);
   const token = await getTwitchToken();
   const ids = await fetchCalendarIds(token, window.startDate, window.endDate);
   const candidates = calendarCandidates(await fetchGamesByIds(ids, token), window);
@@ -185,31 +184,22 @@ async function fetchGames(): Promise<Game[]> {
   return rankCalendar(candidates, primitives, window);
 }
 
-let cachedGames: Game[] | null = null;
-let cacheTimestamp = 0;
+let cache: GamesResponse = { games: [], lastUpdated: "" };
 
 async function updateGamesCache() {
   logger.info("Background update: Fetching new games.");
   try {
-    const processedGames = await fetchGames();
-    if (processedGames.length === 0 && cachedGames?.length) {
+    const now = new Date();
+    const games = await fetchGames(now);
+    if (!games.length && cache.games.length) {
       logger.error("Background update returned no games. Keeping existing cache.");
       return;
     }
-    cachedGames = processedGames;
-    cacheTimestamp = Date.now();
-    logger.info(`Background update: Cache updated with ${processedGames.length} games.`);
+    cache = { games, lastUpdated: now.toISOString() };
+    logger.info(`Background update: Cache updated with ${games.length} games.`);
   } catch (error) {
     logger.error("Background update: Failed to refresh game cache.", error);
   }
-}
-
-async function getGames(): Promise<{ games: Game[]; lastUpdated: string }> {
-  logger.info("Request received. Returning cached games.");
-  return {
-    games: cachedGames || [],
-    lastUpdated: new Date(cacheTimestamp).toISOString(),
-  };
 }
 
 const app = new Elysia()
@@ -231,16 +221,7 @@ const app = new Elysia()
     timestamp: new Date().toISOString(),
   }))
   .get("/api/logs", () => getLogs())
-  .get(
-    "/api/games",
-    async () => {
-      const games = await getGames();
-      return games;
-    },
-    {
-      response: GamesResponseSchema,
-    },
-  );
+  .get("/api/games", () => cache, { response: GamesResponseSchema });
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 app.listen(PORT);

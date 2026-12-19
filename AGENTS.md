@@ -1,33 +1,7 @@
-## 1. Core Technologies
+# Wahuu
 
-- **Runtime:** `bun` for all operations.
-- **Frontend:** Lit Web Components with Shadow DOM.
-- **Backend:** Elysia.js.
-- **Styling:** Plain CSS with CSS Custom Properties from `src/styles/theme.css`. No Tailwind.
-- **Build:** Bun's built-in bundler via `build.ts`.
-
-## 2. Coding Standards
-
-- **Type Safety:** Maintain end-to-end type safety. Update `src/server/types.ts` when changing API contracts. Use `edenTreaty` in the frontend.
-- **Formatting:** Biome is mandatory. Run `bun run check` after modifications.
-- **Imports:** Use relative paths. Backend logic in `src/server/`, UI in `src/components/`.
-- **Naming:** Components use semantic prefixes: `app-`, `grid-`, `card-`, etc.
-
-## 3. Styling & Theming
-
-- **Encapsulation:** Components MUST use Shadow DOM with `static styles = css\`...\`` blocks.
-- **Design System:** NEVER hardcode colors or spacing. Use CSS Custom Properties from `src/styles/theme.css`.
-- **Global Styles:** `src/styles/main.css` contains resets and base typography.
-
-## 4. Backend & API
-
-- **IGDB Integration:** Be cautious with IGDB query logic in `src/server/index.ts`. Respect rate limiting and pagination.
-- **PopScore:** The popularity algorithm is sensitive. Consult `src/server/constants.ts` and `attachPopularity` in `index.ts` before changing weights or normalization.
-- **Caching:** In-memory cache with background cron updates. Do not introduce external databases unless explicitly requested.
-
-## 5. Directory Mapping
-
-- `src/components/`: Lit UI components.
-- `src/server/`: API logic, types, and constants (Elysia).
-- `src/styles/`: Theme definitions and global CSS.
-- `data/`: Static JSON mappings for IGDB entities.
+- Use Bun, relative imports and the latest stable dependencies with compatible ranges.
+- Build Lit components in `src/components/` with semantic tag names, Shadow DOM and `static styles = css`. Use `src/styles/theme.css` tokens for colors and spacing.
+- Keep Elysia contracts in `src/server/types.ts` and use `edenTreaty` in the UI.
+- Preserve IGDB pagination, rate limits and the in-memory cron cache. Review `src/server/calendar.ts` and `constants.ts` before changing UTC windows or scoring.
+- Run `bun run check`, `bun run typecheck`, `bun test` and `bun run build`. Preview UI changes on mobile and desktop.

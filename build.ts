@@ -15,9 +15,6 @@ async function build() {
     target: "browser",
     naming: isDev ? "[dir]/[name].[ext]" : "[dir]/[name]-[hash].[ext]",
     external: ["elysia", "memoirist"],
-    define: {
-      "import.meta.env.DEV": String(isDev),
-    },
   });
 
   if (!result.success) {

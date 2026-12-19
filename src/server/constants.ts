@@ -43,26 +43,15 @@ export const PLATFORM_PLAYSTATION_5 = 167;
 export const PLATFORM_XBOX_SERIES = 169;
 
 export const DESKTOP_PLATFORM_IDS = [PLATFORM_PC, PLATFORM_MAC, PLATFORM_LINUX];
-export const PLAYSTATION_PLATFORM_IDS = [PLATFORM_PLAYSTATION_5, PLATFORM_PLAYSTATION_4];
-export const XBOX_PLATFORM_IDS = [PLATFORM_XBOX_SERIES, PLATFORM_XBOX_ONE];
-export const SWITCH_PLATFORM_IDS = [PLATFORM_SWITCH];
 
-export const PLATFORM_GROUPS = [
-  { id: PLATFORM_PC, ids: DESKTOP_PLATFORM_IDS, name: "PC", abbreviation: "PC", kind: "desktop" },
-  {
-    id: PLATFORM_PLAYSTATION_5,
-    ids: PLAYSTATION_PLATFORM_IDS,
-    name: "PlayStation",
-    abbreviation: "PS",
-    kind: "console",
-  },
-  { id: PLATFORM_XBOX_SERIES, ids: XBOX_PLATFORM_IDS, name: "Xbox", abbreviation: "Xbox", kind: "console" },
-  { id: PLATFORM_SWITCH, ids: SWITCH_PLATFORM_IDS, name: "Nintendo Switch", abbreviation: "Switch", kind: "console" },
-] as const;
+export const CONSOLE_GROUPS = [
+  { ids: [PLATFORM_PLAYSTATION_5, PLATFORM_PLAYSTATION_4], name: "PlayStation" },
+  { ids: [PLATFORM_XBOX_SERIES, PLATFORM_XBOX_ONE], name: "Xbox" },
+  { ids: [PLATFORM_SWITCH], name: "Nintendo Switch" },
+];
 
 export const RELEASE_STATUS_FULL = 6;
 
-// IGDB release_dates.date_format: 0 = YYYYMMDD (exact day), 1 = YYYYMM, 2 = YYYY, 3..6 quarters, 7 TBD.
 export const RELEASE_DATE_FORMAT_EXACT_DAY = 0;
 
 export const REGION_EUROPE = 1;
@@ -97,7 +86,8 @@ export const HYPED_UPCOMING_COUNT = 8;
 export const HYPED_RELEASED_COUNT = 4;
 
 export const PERCENTILE_90 = 0.9;
-export const MIN_UPCOMING_HYPED_SCORE = 0.25;
+export const MIN_HYPE_REFERENCE = 10;
+export const P90_SCALE = 0.25;
 
 export const UPCOMING_GAMES_DAYS_AHEAD = 14;
 export const OTHER_UPCOMING_GAMES_DAYS_AHEAD = 7;

@@ -35,6 +35,7 @@ export const GamesResponseSchema = t.Object({
   lastUpdated: t.String(),
 });
 
+export type GamesResponse = Static<typeof GamesResponseSchema>;
 export type Game = Static<typeof GameSchema>;
 
 export interface IGDBGame {
@@ -67,9 +68,4 @@ export interface TwitchToken {
   access_token: string;
   token_type: string;
   expires_in: number;
-}
-
-export interface RelativeTimeResult {
-  relativeTime: string;
-  fullDate: string;
 }

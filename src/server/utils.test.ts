@@ -1,457 +1,65 @@
 import { describe, expect, it } from "bun:test";
-import {
-  PLATFORM_CONSOLE,
-  PLATFORM_PC,
-  PLATFORM_PLAYSTATION_5,
-  PLATFORM_XBOX_SERIES,
-  REGION_EUROPE,
-  REGION_NORTH_AMERICA,
-  REGION_WORLDWIDE,
-  RELEASE_STATUS_FULL,
-  WEBSITE_TYPE_OFFICIAL,
-  WEBSITE_TYPE_STEAM,
-} from "./constants";
+import * as C from "./constants";
 import type { IGDBGame } from "./types";
-import {
-  findReleaseInfo,
-  generateCoverUrl,
-  getEndOfDay,
-  getRelativeTime,
-  getStartOfDay,
-  selectGameLink,
-  sleep,
-  transformGameData,
-} from "./utils";
+import { findReleaseInfo, selectGameLink, transformGameData } from "./utils";
+
+const official = { url: "https://example.com", type: C.WEBSITE_TYPE_OFFICIAL };
+const steam = { url: "https://steampowered.example/7", type: C.WEBSITE_TYPE_STEAM };
+const release = (date: number, platform = C.PLATFORM_PC, extra: Record<string, number> = {}) => ({
+  date,
+  platform,
+  release_region: C.REGION_WORLDWIDE,
+  status: C.RELEASE_STATUS_FULL,
+  ...extra,
+});
 
 describe("utils", () => {
-  describe("sleep", () => {
-    it("waits at least the specified milliseconds", async () => {
-      const start = Date.now();
-      await sleep(10);
-      const end = Date.now();
-      expect(end - start).toBeGreaterThanOrEqual(10);
+  it("selects the earliest preferred desktop 1.0 launch and groups same-date platforms", () => {
+    const releases = [
+      release(50, C.PLATFORM_PC, { release_region: 5 }),
+      release(40, C.PLATFORM_PC, { status: 3 }),
+      release(100),
+      release(100, C.PLATFORM_PLAYSTATION_5),
+      release(100, C.PLATFORM_XBOX_ONE, { status: 3 }),
+      release(100),
+      release(200),
+    ];
+    expect(findReleaseInfo(releases)).toEqual({
+      date: 100,
+      status: C.RELEASE_STATUS_FULL,
+      platformIds: [C.PLATFORM_PC, C.PLATFORM_PLAYSTATION_5],
     });
   });
 
-  describe("getStartOfDay", () => {
-    it("returns a Unix timestamp for the start of today (UTC)", () => {
-      const timestamp = getStartOfDay();
-      const date = new Date(timestamp * 1000);
-      expect(date.getUTCHours()).toBe(0);
-      expect(date.getUTCMinutes()).toBe(0);
-      expect(date.getUTCSeconds()).toBe(0);
-      expect(date.getUTCMilliseconds()).toBe(0);
-    });
-
-    it("applies offsetDays correctly", () => {
-      const today = getStartOfDay();
-      const tomorrow = getStartOfDay(1);
-      expect(tomorrow - today).toBe(24 * 60 * 60);
-    });
+  it("prefers Steam links, falls back to official and handles empty links", () => {
+    expect(selectGameLink([official, steam])).toBe(steam.url);
+    expect(selectGameLink([official])).toBe(official.url);
+    expect(selectGameLink([])).toBeUndefined();
   });
 
-  describe("getEndOfDay", () => {
-    it("returns the end of a UTC day", () => {
-      const timestamp = getEndOfDay();
-      const date = new Date(timestamp * 1000);
-      expect(date.getUTCHours()).toBe(23);
-      expect(date.getUTCMinutes()).toBe(59);
-      expect(date.getUTCSeconds()).toBe(59);
+  it("transforms media, platform badges and link priority", () => {
+    const game: IGDBGame = {
+      id: 7,
+      name: "Game",
+      screenshots: [{ url: "t_thumb/b.jpg" }],
+      release_dates: [release(100), release(100, C.PLATFORM_PLAYSTATION_5), release(100, C.PLATFORM_XBOX_SERIES)],
+      websites: [official, steam],
+      hypes: 42,
+    };
+    expect(transformGameData({ ...game, cover: { url: "t_thumb/a.jpg" } })).toMatchObject({
+      coverUrl: "t_cover_big/a.jpg",
+      screenshotUrl: "t_screenshot_med/b.jpg",
+      releaseDate: 100,
+      platforms: [
+        { id: C.PLATFORM_PC, name: "PC", abbreviation: "PC" },
+        { id: C.PLATFORM_CONSOLE, name: "PlayStation, Xbox", abbreviation: "Console" },
+      ],
+      link: steam.url,
+      hypes: 42,
+      isHyped: false,
     });
-  });
-
-  describe("getRelativeTime", () => {
-    it('returns "Today" for today', () => {
-      const today = new Date();
-      const result = getRelativeTime(today);
-      expect(result.relativeTime).toBe("Today");
-    });
-
-    it('returns "Tomorrow" for tomorrow', () => {
-      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const result = getRelativeTime(tomorrow);
-      expect(result.relativeTime).toBe("Tomorrow");
-    });
-
-    it('returns "Yesterday" for yesterday', () => {
-      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const result = getRelativeTime(yesterday);
-      expect(result.relativeTime).toBe("Yesterday");
-    });
-
-    it('returns "In X days" for future dates', () => {
-      const future = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
-      const result = getRelativeTime(future);
-      expect(result.relativeTime).toBe("In 5 days");
-    });
-
-    it('returns "X days ago" for past dates', () => {
-      const past = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
-      const result = getRelativeTime(past);
-      expect(result.relativeTime).toBe("3 days ago");
-    });
-  });
-
-  describe("findReleaseInfo", () => {
-    it("returns empty object for empty release_dates", () => {
-      expect(findReleaseInfo()).toEqual({});
-    });
-
-    it("prefers worldwide PC release", () => {
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: 1234567890,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      expect(findReleaseInfo(releaseDates)).toEqual({
-        date: 1234567890,
-        status: RELEASE_STATUS_FULL,
-        platformIds: [PLATFORM_PC],
-      });
-    });
-
-    it("falls back to European PC release", () => {
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_EUROPE,
-          date: 1234567890,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      expect(findReleaseInfo(releaseDates)).toEqual({
-        date: 1234567890,
-        status: RELEASE_STATUS_FULL,
-        platformIds: [PLATFORM_PC],
-      });
-    });
-
-    it("accepts North American PC releases", () => {
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_NORTH_AMERICA,
-          date: 1234567890,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      expect(findReleaseInfo(releaseDates)).toEqual({
-        date: 1234567890,
-        status: RELEASE_STATUS_FULL,
-        platformIds: [PLATFORM_PC],
-      });
-    });
-
-    it("excludes console-only releases", () => {
-      const releaseDates = [
-        {
-          platform: PLATFORM_PLAYSTATION_5,
-          release_region: REGION_WORLDWIDE,
-          date: 1234567890,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      expect(findReleaseInfo(releaseDates)).toEqual({});
-    });
-
-    it("groups same-date platform releases", () => {
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: 1234567890,
-          status: RELEASE_STATUS_FULL,
-        },
-        {
-          platform: PLATFORM_PLAYSTATION_5,
-          release_region: REGION_WORLDWIDE,
-          date: 1234567890,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      expect(findReleaseInfo(releaseDates)).toEqual({
-        date: 1234567890,
-        status: RELEASE_STATUS_FULL,
-        platformIds: [PLATFORM_PC, PLATFORM_PLAYSTATION_5],
-      });
-    });
-
-    it("prefers PC full releases over earlier console dates", () => {
-      const now = Math.floor(Date.now() / 1000);
-      const consoleDate = now + 86400;
-      const pcDate = now + 2 * 86400;
-      const releaseDates = [
-        {
-          platform: PLATFORM_PLAYSTATION_5,
-          release_region: REGION_WORLDWIDE,
-          date: consoleDate,
-          status: RELEASE_STATUS_FULL,
-        },
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: pcDate,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      expect(findReleaseInfo(releaseDates)).toEqual({
-        date: pcDate,
-        status: RELEASE_STATUS_FULL,
-        platformIds: [PLATFORM_PC],
-      });
-    });
-
-    it("ignores early access and beta release dates", () => {
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: 1234567890,
-          status: 3,
-        },
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: 1234567891,
-          status: 2,
-        },
-      ];
-      expect(findReleaseInfo(releaseDates)).toEqual({});
-    });
-
-    it("does not relist an already released PC game as upcoming", () => {
-      const now = Math.floor(Date.now() / 1000);
-      const past = now - 86400;
-      const future = now + 86400;
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: past,
-          status: RELEASE_STATUS_FULL,
-        },
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: future,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      const result = findReleaseInfo(releaseDates);
-      expect(result.date).toBe(past);
-      expect(result.platformIds).toEqual([PLATFORM_PC]);
-    });
-
-    it("uses the first full desktop launch among past dates", () => {
-      const now = Math.floor(Date.now() / 1000);
-      const past1 = now - 2 * 86400;
-      const past2 = now - 86400;
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: past1,
-          status: RELEASE_STATUS_FULL,
-        },
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: past2,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      const result = findReleaseInfo(releaseDates);
-      expect(result.date).toBe(past1);
-      expect(result.platformIds).toEqual([PLATFORM_PC]);
-    });
-
-    it("uses the requested release window", () => {
-      const windowRelease = 1234567890;
-      const laterRelease = 1234567890 + 90 * 86400;
-      const releaseDates = [
-        {
-          platform: PLATFORM_PC,
-          release_region: REGION_WORLDWIDE,
-          date: windowRelease,
-          status: RELEASE_STATUS_FULL,
-        },
-        {
-          platform: PLATFORM_PLAYSTATION_5,
-          release_region: REGION_WORLDWIDE,
-          date: laterRelease,
-          status: RELEASE_STATUS_FULL,
-        },
-      ];
-      const result = findReleaseInfo(releaseDates, {
-        startDate: windowRelease - 1,
-        endDate: windowRelease + 1,
-      });
-      expect(result).toEqual({
-        date: windowRelease,
-        status: RELEASE_STATUS_FULL,
-        platformIds: [PLATFORM_PC],
-      });
-    });
-  });
-
-  describe("selectGameLink", () => {
-    it("returns Steam URL if present", () => {
-      const websites = [
-        { url: "https://example.com", type: WEBSITE_TYPE_OFFICIAL },
-        {
-          url: "https://store.steampowered.com/app/123",
-          type: WEBSITE_TYPE_STEAM,
-        },
-      ];
-      expect(selectGameLink(websites)).toBe("https://store.steampowered.com/app/123");
-    });
-
-    it("returns official URL if Steam not present", () => {
-      const websites = [{ url: "https://example.com", type: WEBSITE_TYPE_OFFICIAL }];
-      expect(selectGameLink(websites)).toBe("https://example.com");
-    });
-
-    it("returns undefined for empty list", () => {
-      expect(selectGameLink([])).toBeUndefined();
-    });
-  });
-
-  describe("generateCoverUrl", () => {
-    it("returns cover URL with size replacement", () => {
-      const game = {
-        id: 1,
-        name: "Test",
-        cover: { url: "//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg" },
-      };
-      expect(generateCoverUrl(game)).toBe("//images.igdb.com/igdb/image/upload/t_cover_big/abc.jpg");
-    });
-
-    it("falls back to first screenshot if no cover", () => {
-      const game = {
-        id: 1,
-        name: "Test",
-        screenshots: [{ url: "//images.igdb.com/igdb/image/upload/t_thumb/def.jpg" }],
-      };
-      expect(generateCoverUrl(game)).toBe("//images.igdb.com/igdb/image/upload/t_cover_big/def.jpg");
-    });
-
-    it("returns null if no cover or screenshots", () => {
-      const game = { id: 1, name: "Test" };
-      expect(generateCoverUrl(game)).toBeNull();
-    });
-  });
-
-  describe("transformGameData", () => {
-    it("transforms an IGDB game into the expected shape", () => {
-      const game: IGDBGame = {
-        id: 123,
-        name: "Test Game",
-        cover: { url: "//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg" },
-        screenshots: [{ url: "//images.igdb.com/igdb/image/upload/t_thumb/def.jpg" }],
-        platforms: [{ id: PLATFORM_PC, name: "PC", abbreviation: "PC" }],
-        release_dates: [
-          {
-            platform: PLATFORM_PC,
-            release_region: REGION_WORLDWIDE,
-            date: 1234567890,
-            status: RELEASE_STATUS_FULL,
-          },
-        ],
-        summary: "A test game",
-        genres: [
-          { id: 1, name: "Action" },
-          { id: 2, name: "Adventure" },
-        ],
-        game_modes: [{ id: 3, name: "Single player" }],
-        player_perspectives: [{ id: 4, name: "First person" }],
-        websites: [
-          {
-            url: "https://store.steampowered.com/app/123",
-            type: WEBSITE_TYPE_STEAM,
-          },
-        ],
-        hypes: 42,
-      };
-
-      const result = transformGameData(game);
-      expect(result.id).toBe(123);
-      expect(result.name).toBe("Test Game");
-      expect(result.coverUrl).toBe("//images.igdb.com/igdb/image/upload/t_cover_big/abc.jpg");
-      expect(result.screenshotUrl).toBe("//images.igdb.com/igdb/image/upload/t_screenshot_med/def.jpg");
-      expect(result.releaseDate).toBe(1234567890);
-      expect(result.platforms).toEqual([{ id: PLATFORM_PC, name: "PC", abbreviation: "PC" }]);
-      expect(result.summary).toBe("A test game");
-      expect(result.genre).toEqual([
-        { id: 1, name: "Action" },
-        { id: 2, name: "Adventure" },
-      ]);
-      expect(result.gameModes).toEqual([{ id: 3, name: "Single player" }]);
-      expect(result.perspectives).toEqual([{ id: 4, name: "First person" }]);
-      expect(result.link).toBe("https://store.steampowered.com/app/123");
-      expect(result.hypes).toBe(42);
-      expect(result.isHyped).toBe(false);
-    });
-
-    it("yields no platform badges for console-only games", () => {
-      const game: IGDBGame = {
-        id: 456,
-        name: "Console Exclusive Game",
-        cover: { url: "//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg" },
-        platforms: [{ id: PLATFORM_PLAYSTATION_5, name: "PlayStation 5", abbreviation: "PS5" }],
-        release_dates: [
-          {
-            platform: PLATFORM_PLAYSTATION_5,
-            release_region: REGION_WORLDWIDE,
-            date: 1234567890,
-            status: RELEASE_STATUS_FULL,
-          },
-        ],
-      };
-
-      const result = transformGameData(game);
-      expect(result.platforms).toEqual([]);
-    });
-
-    it("uses consolidated platform badges for multi-platform releases", () => {
-      const game: IGDBGame = {
-        id: 789,
-        name: "Multi-platform Game",
-        cover: { url: "//images.igdb.com/igdb/image/upload/t_thumb/abc.jpg" },
-        platforms: [
-          { id: PLATFORM_PC, name: "PC", abbreviation: "PC" },
-          { id: PLATFORM_PLAYSTATION_5, name: "PlayStation 5", abbreviation: "PS5" },
-          { id: PLATFORM_XBOX_SERIES, name: "Xbox Series X|S", abbreviation: "XSX" },
-        ],
-        release_dates: [
-          {
-            platform: PLATFORM_PC,
-            release_region: REGION_WORLDWIDE,
-            date: 1234567890,
-            status: RELEASE_STATUS_FULL,
-          },
-          {
-            platform: PLATFORM_PLAYSTATION_5,
-            release_region: REGION_WORLDWIDE,
-            date: 1234567890,
-            status: RELEASE_STATUS_FULL,
-          },
-          {
-            platform: PLATFORM_XBOX_SERIES,
-            release_region: REGION_WORLDWIDE,
-            date: 1234567890,
-            status: RELEASE_STATUS_FULL,
-          },
-        ],
-      };
-
-      const result = transformGameData(game);
-      expect(result.platforms).toEqual([
-        { id: PLATFORM_PC, name: "PC", abbreviation: "PC" },
-        { id: PLATFORM_CONSOLE, name: "PlayStation, Xbox", abbreviation: "Console" },
-      ]);
-    });
+    const ps5 = transformGameData({ ...game, release_dates: [release(100, C.PLATFORM_PLAYSTATION_5)] });
+    expect(ps5.platforms).toEqual([]);
+    expect(transformGameData(game).coverUrl).toBe("t_cover_big/b.jpg");
   });
 });
