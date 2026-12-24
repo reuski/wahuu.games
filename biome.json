@@ -45,14 +45,13 @@
     }
   },
   "javascript": {
-    "globals": ["Bun"],
     "formatter": {
       "quoteStyle": "double"
     }
   },
   "overrides": [
     {
-      "includes": ["src/server/logger.ts", "build.ts", "dev.ts"],
+      "includes": ["src/server/logger.ts"],
       "linter": {
         "rules": {
           "suspicious": {

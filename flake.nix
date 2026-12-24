@@ -1,5 +1,5 @@
 {
-  description = "Wahuu Games discovery platform (Bun + TypeScript)";
+  description = "Wahuu Games discovery platform (Node.js + TypeScript)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -16,7 +16,7 @@
     {
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShellNoCC {
-          packages = [ nixpkgs.legacyPackages.${system}.bun ];
+          packages = [ nixpkgs.legacyPackages.${system}.nodejs_26 ];
         };
       });
     };

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "bun:test";
-import { calendarCandidates, getCalendarWindow, type PopularityPrimitive, rankCalendar } from "./calendar";
-import * as C from "./constants";
-import type { IGDBGame } from "./types";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { calendarCandidates, getCalendarWindow, type PopularityPrimitive, rankCalendar } from "./calendar.ts";
+import * as C from "./constants.ts";
+import type { IGDBGame } from "./types.ts";
 
 const day = 86400;
 const epoch = (date: string) => Date.parse(date) / 1000;
@@ -28,16 +29,18 @@ const game = (id: number, offset: number, extra: Partial<IGDBGame> = {}): IGDBGa
 const signal = (game_id: number, popularity_type: number, value: number) => ({ game_id, popularity_type, value });
 const calendar = (games: IGDBGame[], signals: PopularityPrimitive[] = []) =>
   rankCalendar(calendarCandidates(games, window), signals, window);
+const assertCloseTo = (actual: number | undefined, expected: number) =>
+  assert.ok(actual !== undefined && Math.abs(actual - expected) < 0.005, `${actual} is not close to ${expected}`);
 
 describe("PC calendar", () => {
   it("uses UTC windows through month end or fourteen days across year-end", () => {
-    expect(getCalendarWindow(new Date("2026-12-01T23:59:59Z"))).toEqual({
+    assert.deepEqual(getCalendarWindow(new Date("2026-12-01T23:59:59Z")), {
       today: epoch("2026-12-01"),
       startDate: epoch("2026-11-24"),
       endDate: epoch("2026-12-31T23:59:59Z"),
       otherEnd: epoch("2026-12-08T23:59:59Z"),
     });
-    expect(getCalendarWindow(new Date("2026-12-31T23:59:59Z")).endDate).toBe(epoch("2027-01-14T23:59:59Z"));
+    assert.equal(getCalendarWindow(new Date("2026-12-31T23:59:59Z")).endDate, epoch("2027-01-14T23:59:59Z"));
   });
 
   it("requires a dated desktop 1.0 launch with media and eligible genre", () => {
@@ -55,34 +58,46 @@ describe("PC calendar", () => {
       ],
       window,
     );
-    expect(candidates.map((g) => [g.id, g.calendarRelease?.date])).toEqual([
-      [5, release(2).date],
-      [8, release(2).date],
-    ]);
+    assert.deepEqual(
+      candidates.map((g) => [g.id, g.calendarRelease?.date]),
+      [
+        [5, release(2).date],
+        [8, release(2).date],
+      ],
+    );
   });
 
   it("isolates upcoming anticipation from released signals without redistributing weights", () => {
     for (const weights of [C.UPCOMING_WEIGHTS, C.RELEASED_WEIGHTS]) {
-      expect(Object.values(weights).reduce((sum, w) => sum + w, 0)).toBeCloseTo(1);
+      assertCloseTo(
+        Object.values(weights).reduce((sum, w) => sum + w, 0),
+        1,
+      );
     }
     const result = calendar(
       [game(1, 0, { hypes: 10 }), game(2, 1), game(3, -1), game(4, 2)],
       [signal(1, 10, 0.02), signal(2, 5, 5000), signal(3, 5, 5000), signal(3, 6, 300), signal(3, 10, 1e6)],
     );
-    expect(result.map((g) => g.id)).toEqual([1, 3, 2, 4]);
-    expect(result[0]?.popScore).toBeCloseTo(0.8 * (0.34 + 0.34));
-    expect(result[1]?.popScore).toBeCloseTo(0.8 * (0.3 + 0.24));
-    expect(result[2]?.popScore).toBeUndefined();
+    assert.deepEqual(
+      result.map((g) => g.id),
+      [1, 3, 2, 4],
+    );
+    assertCloseTo(result[0]?.popScore, 0.8 * (0.34 + 0.34));
+    assertCloseTo(result[1]?.popScore, 0.8 * (0.3 + 0.24));
+    assert.equal(result[2]?.popScore, undefined);
   });
 
   it("fills sparse groups with positive scores only", () => {
     const result = calendar([game(1, 0, { hypes: 1 }), game(2, 1), game(3, -1), game(4, -2, { rating_count: 1 })]);
-    expect(result[0]?.popScore).toBeCloseTo(0.34 / 3.5);
-    expect(result.map((g) => [g.id, g.isHyped])).toEqual([
-      [1, true],
-      [4, true],
-      [2, false],
-    ]);
+    assertCloseTo(result[0]?.popScore, 0.34 / 3.5);
+    assert.deepEqual(
+      result.map((g) => [g.id, g.isHyped]),
+      [
+        [1, true],
+        [4, true],
+        [2, false],
+      ],
+    );
   });
 
   it("takes 8 upcoming and 4 recent, then orders the next week by UTC day and hype", () => {
@@ -96,8 +111,11 @@ describe("PC calendar", () => {
       signal(g.id, 6, 100),
     ]);
     const result = calendar(games, signals);
-    expect(result.map((g) => g.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 9, 20, 21, 22, 24, 8, 34, 30]);
-    expect(result.filter((g) => g.isHyped)).toHaveLength(12);
-    expect(calendar(games.toReversed(), signals.toReversed())).toEqual(result);
+    assert.deepEqual(
+      result.map((g) => g.id),
+      [1, 2, 3, 4, 5, 6, 7, 9, 20, 21, 22, 24, 8, 34, 30],
+    );
+    assert.equal(result.filter((g) => g.isHyped).length, 12);
+    assert.deepEqual(calendar(games.toReversed(), signals.toReversed()), result);
   });
 });

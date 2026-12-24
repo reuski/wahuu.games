@@ -1,6 +1,0 @@
-# Wahuu release calendar
-
-1. Let the server select the eight strongest upcoming and four strongest recent games independently. Replace the upcoming score cutoff with the same positive-signal rule used for recent releases. Keep the existing weights and UTC windows. Order games by release day, then descending hype. Never repeat a highlight or fill a slot with an unscored game.
-2. Center “Video Games” above the covers with the total count and relative update time. Give the twelve highlights larger cards, a warm hype indicator and screenshot previews on hover or keyboard focus. Show relative UTC dates with exact dates on hover. Use fluid gutters and balanced rows across the full viewport. Keep every game visible, with smaller covers for the remaining launches and a four-point spark on those scoring at least 20/100.
-3. Remove comments, decorative separators, unused styles and duplicate card state. Keep tests for release eligibility, dates, selection, scoring and ordering. Refresh Bun dependencies and the Nix input. Keep project guidance and the README short.
-4. Verify with Bun tests, Biome, typecheck, production build and the live calendar on localhost:3000 plus sparse and empty browser fixtures. Review the diff for unnecessary code.

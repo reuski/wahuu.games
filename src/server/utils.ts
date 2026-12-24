@@ -7,8 +7,8 @@ import {
   RELEASE_STATUS_FULL,
   WEBSITE_TYPE_OFFICIAL,
   WEBSITE_TYPE_STEAM,
-} from "./constants";
-import type { Game, IGDBGame, ReleaseInfo } from "./types";
+} from "./constants.ts";
+import type { Game, IGDBGame, ReleaseInfo } from "./types.ts";
 
 export function findReleaseInfo(
   releaseDates: IGDBGame["release_dates"] = [],

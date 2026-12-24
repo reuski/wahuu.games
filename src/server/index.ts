@@ -1,8 +1,11 @@
+import { resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { cors } from "@elysiajs/cors";
 import { cron } from "@elysiajs/cron";
+import { node } from "@elysiajs/node";
 import { staticPlugin } from "@elysiajs/static";
 import { Elysia } from "elysia";
-import { calendarCandidates, getCalendarWindow, type PopularityPrimitive, rankCalendar } from "./calendar";
+import { calendarCandidates, getCalendarWindow, type PopularityPrimitive, rankCalendar } from "./calendar.ts";
 import {
   BACKGROUND_UPDATE_INTERVAL,
   DESKTOP_PLATFORM_IDS,
@@ -16,12 +19,11 @@ import {
   POPULARITY_TYPE_MAP,
   RELEASE_DATE_FORMAT_EXACT_DAY,
   RELEASE_STATUS_FULL,
-} from "./constants";
-import logger, { getLogs } from "./logger";
-import { type Game, type GamesResponse, GamesResponseSchema, type IGDBGame, type TwitchToken } from "./types";
+} from "./constants.ts";
+import logger, { getLogs } from "./logger.ts";
+import { type Game, type GamesResponse, GamesResponseSchema, type IGDBGame, type TwitchToken } from "./types.ts";
 
-const TWITCH_CLIENT_ID = Bun.env.TWITCH_CLIENT_ID;
-const TWITCH_CLIENT_SECRET = Bun.env.TWITCH_CLIENT_SECRET;
+const { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET } = process.env;
 
 if (!TWITCH_CLIENT_ID || !TWITCH_CLIENT_SECRET) {
   throw new Error("Missing TWITCH_CLIENT_ID or TWITCH_CLIENT_SECRET env variables");
@@ -39,7 +41,7 @@ async function fetcher<T>(endpoint: string, body: string, token: string): Promis
 
       if (timeSinceLastRequest < IGDB_REQUEST_INTERVAL_MS) {
         const delay = IGDB_REQUEST_INTERVAL_MS - timeSinceLastRequest;
-        await Bun.sleep(delay);
+        await sleep(delay);
       }
 
       lastRequestTimestamp = Date.now();
@@ -59,7 +61,7 @@ async function fetcher<T>(endpoint: string, body: string, token: string): Promis
         throw new Error(`IGDB API error: ${response.status} ${response.statusText} - ${errorBody}`);
       }
 
-      return await response.json();
+      return (await response.json()) as T;
     } catch (error) {
       attempt++;
       if (attempt >= IGDB_MAX_RETRIES) {
@@ -68,7 +70,7 @@ async function fetcher<T>(endpoint: string, body: string, token: string): Promis
       }
       const backoffTime = IGDB_INITIAL_BACKOFF_MS * 2 ** (attempt - 1);
       logger.info(`Attempt ${attempt} failed for ${endpoint}. Retrying in ${backoffTime}ms...`);
-      await Bun.sleep(backoffTime);
+      await sleep(backoffTime);
     }
   }
   throw new Error("Max retries reached");
@@ -98,11 +100,10 @@ async function getTwitchToken(): Promise<string> {
       );
     }
 
-    const data = await response.json();
-    twitchToken = data;
-    tokenExpiresAt = Date.now() + data.expires_in * 1000;
+    twitchToken = (await response.json()) as TwitchToken;
+    tokenExpiresAt = Date.now() + twitchToken.expires_in * 1000;
     logger.info("Successfully fetched Twitch token");
-    return twitchToken?.access_token || "";
+    return twitchToken.access_token;
   } catch (error) {
     logger.error("Failed to fetch Twitch token:", error);
     throw error;
@@ -202,7 +203,7 @@ async function updateGamesCache() {
   }
 }
 
-const app = new Elysia()
+const app = new Elysia({ adapter: node() })
   .use(cors())
   .use(
     cron({
@@ -211,8 +212,14 @@ const app = new Elysia()
       run: updateGamesCache,
     }),
   )
-  .get("/", () => Bun.file("dist/index.html"))
-  .use(staticPlugin({ assets: "dist", prefix: "/" }))
+  .use(
+    await staticPlugin({
+      assets: resolve(import.meta.dirname, "../../dist"),
+      prefix: "/",
+      alwaysStatic: true,
+      maxAge: 0,
+    }),
+  )
   .onRequest(({ request }) => {
     logger.info(`${request.method} ${request.url}`);
   })
@@ -223,10 +230,11 @@ const app = new Elysia()
   .get("/api/logs", () => getLogs())
   .get("/api/games", () => cache, { response: GamesResponseSchema });
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
-app.listen(PORT);
-
-logger.info(`Server running at http://localhost:${PORT}`);
+const hostname = process.env.HOST ?? "127.0.0.1";
+const port = Number(process.env.PORT ?? 3000);
+export const origin = `http://${hostname}:${port}`;
+app.listen({ hostname, port });
+logger.info(`Server running at ${origin}`);
 
 updateGamesCache();
 

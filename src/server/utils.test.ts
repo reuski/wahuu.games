@@ -1,7 +1,8 @@
-import { describe, expect, it } from "bun:test";
-import * as C from "./constants";
-import type { IGDBGame } from "./types";
-import { findReleaseInfo, selectGameLink, transformGameData } from "./utils";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import * as C from "./constants.ts";
+import type { IGDBGame } from "./types.ts";
+import { findReleaseInfo, selectGameLink, transformGameData } from "./utils.ts";
 
 const official = { url: "https://example.com", type: C.WEBSITE_TYPE_OFFICIAL };
 const steam = { url: "https://steampowered.example/7", type: C.WEBSITE_TYPE_STEAM };
@@ -24,7 +25,7 @@ describe("utils", () => {
       release(100),
       release(200),
     ];
-    expect(findReleaseInfo(releases)).toEqual({
+    assert.deepEqual(findReleaseInfo(releases), {
       date: 100,
       status: C.RELEASE_STATUS_FULL,
       platformIds: [C.PLATFORM_PC, C.PLATFORM_PLAYSTATION_5],
@@ -32,9 +33,9 @@ describe("utils", () => {
   });
 
   it("prefers Steam links, falls back to official and handles empty links", () => {
-    expect(selectGameLink([official, steam])).toBe(steam.url);
-    expect(selectGameLink([official])).toBe(official.url);
-    expect(selectGameLink([])).toBeUndefined();
+    assert.equal(selectGameLink([official, steam]), steam.url);
+    assert.equal(selectGameLink([official]), official.url);
+    assert.equal(selectGameLink([]), undefined);
   });
 
   it("transforms media, platform badges and link priority", () => {
@@ -46,7 +47,7 @@ describe("utils", () => {
       websites: [official, steam],
       hypes: 42,
     };
-    expect(transformGameData({ ...game, cover: { url: "t_thumb/a.jpg" } })).toMatchObject({
+    assert.partialDeepStrictEqual(transformGameData({ ...game, cover: { url: "t_thumb/a.jpg" } }), {
       coverUrl: "t_cover_big/a.jpg",
       screenshotUrl: "t_screenshot_med/b.jpg",
       releaseDate: 100,
@@ -59,7 +60,7 @@ describe("utils", () => {
       isHyped: false,
     });
     const ps5 = transformGameData({ ...game, release_dates: [release(100, C.PLATFORM_PLAYSTATION_5)] });
-    expect(ps5.platforms).toEqual([]);
-    expect(transformGameData(game).coverUrl).toBe("t_cover_big/b.jpg");
+    assert.deepEqual(ps5.platforms, []);
+    assert.equal(transformGameData(game).coverUrl, "t_cover_big/b.jpg");
   });
 });

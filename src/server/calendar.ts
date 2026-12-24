@@ -13,9 +13,9 @@ import {
   RELEASED_WEIGHTS,
   UPCOMING_GAMES_DAYS_AHEAD,
   UPCOMING_WEIGHTS,
-} from "./constants";
-import type { Game, IGDBGame } from "./types";
-import { findReleaseInfo, transformGameData } from "./utils";
+} from "./constants.ts";
+import type { Game, IGDBGame } from "./types.ts";
+import { findReleaseInfo, transformGameData } from "./utils.ts";
 
 const day = 86_400;
 
