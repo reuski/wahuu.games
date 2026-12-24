@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -19,12 +19,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: latest
           cache: npm
-      - run: npm ci
-      - run: npm test
+      - run: npm ci --no-audit --no-fund
       - run: npm run check:ci
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build
