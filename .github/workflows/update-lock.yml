@@ -49,6 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -79,6 +80,11 @@ jobs:
           add-paths: |
             flake.lock
             package-lock.json
+      - name: Run CI on the updated branch
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref chore/update-lock
       - name: Request squash auto-merge
         if: github.ref_protected && steps.pr.outputs.pull-request-operation == 'created'
         env:
