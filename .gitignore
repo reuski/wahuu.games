@@ -1,0 +1,13 @@
+/node_modules/
+/.direnv/
+/dist/
+/logs/
+*.log
+/.crush/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
