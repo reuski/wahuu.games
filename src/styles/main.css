@@ -1,0 +1,8 @@
+@import "./theme.css";
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  margin: 0;
+}
